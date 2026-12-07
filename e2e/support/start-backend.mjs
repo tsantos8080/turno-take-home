@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const directory = mkdtempSync(join(tmpdir(), "turno-label-e2e-"));
@@ -38,7 +39,13 @@ try {
   });
 
   const server = spawn("php", ["-S", "127.0.0.1:18000", "-t", "public", router], {
-    cwd: backend, env, stdio: "inherit",
+    cwd: backend, env, stdio: ["ignore", "inherit", "pipe"],
+  });
+  const serverNoise = /^\[[^\]]+\] (?:PHP \S+ Development Server .+ started|127\.0\.0\.1:\d+ (?:Accepted|Closing))$/;
+  createInterface({ input: server.stderr }).on("line", (line) => {
+    if (!serverNoise.test(line)) {
+      process.stderr.write(line + "\n");
+    }
   });
   process.once("SIGTERM", () => server.kill("SIGTERM"));
   process.once("SIGINT", () => server.kill("SIGINT"));
