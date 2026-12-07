@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const apiUrl: number = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Account = { name: string; email: string };
 type Label = { id: number; easypost_shipment_id: string; created_at: string };
 type Preview = { id: number; url: string };

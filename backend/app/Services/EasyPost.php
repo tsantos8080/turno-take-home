@@ -42,7 +42,7 @@ class EasyPost
             ->filter(fn (mixed $rate) => is_array($rate)
                 && ($rate['carrier'] ?? null) === 'USPS'
                 && is_numeric($rate['rate'] ?? null) && filled($rate['id'] ?? null))
-            ->sortBy(fn (array $rate) => (float) $rate['rate'])
+            ->sortByDesc(fn (array $rate) => (float) $rate['rate'])
             ->first();
 
         if ($rate === null) {
