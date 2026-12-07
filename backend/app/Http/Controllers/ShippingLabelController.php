@@ -18,7 +18,7 @@ class ShippingLabelController extends Controller
     {
         $labels = ShippingLabel::where('user_id', $request->user()->id)
             ->latest('id')
-            ->get(['id', 'easypost_shipment_id', 'created_at']);
+            ->simplePaginate(20, ['id', 'easypost_shipment_id', 'created_at']);
 
         return response()->json($labels)->header('Cache-Control', 'private, no-store');
     }
