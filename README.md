@@ -46,7 +46,7 @@ The [demo in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) 
 
 ## Verification
 
-Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
+Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16. GitHub Actions runs the Laravel tests, Next.js lint, and production build on PRs to `main` and pushes to `main`.
 
 - In `backend/`, run `php artisan test`. All 11 tests passed. They use in-memory SQLite and simulated EasyPost responses to cover login, validation, rate selection, ownership, and failure handling.
 - In `frontend/`, run `npm run lint` and `npm run build`.
@@ -64,7 +64,7 @@ The prototype issues test labels and uses two seeded accounts. Keep both MySQL a
 
 ## What I'd do next
 
-- **CI and storage.** Run Laravel tests, Next.js lint, and the production build on PRs and pushes to `main`. Move label files to private S3 so multiple backend instances can serve them.
+- **Storage.** Move label files to private S3 so multiple backend instances can serve them.
 - **Async issuance and recovery.** Use a shared queue and scale workers based on the age of pending requests. Alert on repeated failures and pause calls during EasyPost outages with a circuit breaker. Reuse requests with the same idempotency key and check the saved shipment ID after a timeout before retrying a purchase.
 - **Cancellation and refunds.** Let owners cancel queued requests before purchase and request refunds for eligible issued labels. Show the refund outcome reported by EasyPost. [EasyPost refund policy](https://docs.easypost.com/docs/shipments/shipping-refund)
 - **Updates and notifications.** Process EasyPost webhooks once per event to update tracking and refunds. Keep shipment tracking separate from label issuance. Send private WebSocket updates to the browser, show ready labels in the notification bell, and expose label state changes to other integrations via webhooks.
