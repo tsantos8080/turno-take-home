@@ -64,7 +64,7 @@ I used OpenSpec to keep the business rules visible while implementing the protot
 
 I took inspiration from Turno's vertical-slice approach and planned around one complete user flow. That slice runs from sign-in and label generation through private storage, history, and reprinting.
 
-To keep implementation time down, I focused automated tests on the Laravel backend, where label generation, persistence, and access control live. I verified the browser flow separately. The next step would be a repeatable end-to-end browser test that drives Next.js and Laravel together, including reprinting and access checks with two accounts.
+To keep the first implementation small, I focused automated tests on the Laravel backend, where label generation, persistence, and access control live. I verified the browser flow separately and then automated it with Playwright. CI now runs one end-to-end scenario across Next.js and Laravel, covering label generation, reopening a label after signing back in, and access denial for a second account.
 
 ## Limitations
 
@@ -75,5 +75,6 @@ The prototype issues test labels and uses two seeded accounts. Keep both MySQL a
 - **CI and storage.** Run Laravel tests, Next.js lint, and the production build on PRs and pushes to `main`. Move label files to private S3 so multiple backend instances can serve them.
 - **Async issuance and recovery.** Use a shared queue and scale workers based on the age of pending requests. Alert on repeated failures and pause calls during EasyPost outages with a circuit breaker. Reuse requests with the same idempotency key and check the saved shipment ID after a timeout before retrying a purchase.
 - **Cancellation and refunds.** Let owners cancel queued requests before purchase and request refunds for eligible issued labels. Show the refund outcome reported by EasyPost. [EasyPost refund policy](https://docs.easypost.com/docs/shipments/shipping-refund)
+- **Expand browser coverage.** Add scenarios for pagination and provider failures. Test the form, history, and label preview on narrow screens to catch responsive layout issues.
 - **Updates and notifications.** Process EasyPost webhooks once per event to update tracking and refunds. Keep shipment tracking separate from label issuance. Send private WebSocket updates to the browser, show ready labels in the notification bell, and expose label state changes to other integrations via webhooks.
 - **History, shipping, and printing.** Paginate each user’s label history on the server, newest first. Compare rates by price and estimated delivery, show compatible drop-off points (PUDO), and print multiple issued labels in a single PDF.
