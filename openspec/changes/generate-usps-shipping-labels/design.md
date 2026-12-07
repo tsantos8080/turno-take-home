@@ -2,7 +2,7 @@
 
 ## Context
 
-This is a new project with a 22:00 BRT delivery deadline. The supplied EasyPost credential has not been verified. Test labels satisfy the brief.
+This is a new project. The supplied EasyPost credential has not been verified. Test labels satisfy the brief.
 
 ## Goals / Non-Goals
 

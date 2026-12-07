@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ShippingLabel;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ShippingLabelsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['shipping.easypost_key' => 'fake-for-tests', 'shipping.label_disk' => 'local']);
+        Http::preventStrayRequests();
+    }
+
+    public function test_valid_and_invalid_sign_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->postJson('/api/login', ['email' => $user->email, 'password' => 'wrong'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+        $this->assertGuest();
+
+        $this->postJson('/api/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertOk()
+            ->assertJsonPath('email', $user->email);
+        $this->assertAuthenticatedAs($user);
+        $this->postJson('/api/logout')->assertOk();
+        $this->assertGuest();
+    }
+
+    public function test_guests_cannot_access_labels(): void
+    {
+        $this->getJson('/api/labels')->assertUnauthorized();
+        $this->postJson('/api/labels')->assertUnauthorized();
+        $this->get('/api/labels/1')->assertUnauthorized();
+    }
+
+    public function test_invalid_addresses_and_measurements_are_rejected_before_calling_easypost(): void
+    {
+        Http::fake();
+        $shipment = $this->shipment();
+        $shipment['from_address']['country'] = 'CA';
+        $shipment['to_address']['country'] = 'CA';
+        $shipment['parcel']['weight'] = 0;
+
+        $this->actingAs(User::factory()->create())
+            ->postJson('/api/labels', $shipment)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['from_address.country', 'to_address.country', 'parcel.weight']);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_issued_label_is_saved_and_only_its_owner_can_reopen_it(): void
+    {
+        $image = "\x89PNG\r\n\x1a\nfixture";
+        Storage::fake('local');
+        Http::fake([
+            'https://api.easypost.com/v2/shipments' => Http::response([
+                'id' => 'shp_test', 'mode' => 'test', 'rates' => [
+                    ['carrier' => 'USPS', 'id' => 'rate_1', 'rate' => '10.00'],
+                    ['carrier' => 'UPS', 'id' => 'rate_2', 'rate' => '1.00'],
+                    ['carrier' => 'USPS', 'id' => 'rate_3', 'rate' => '5.00'],
+                ],
+            ]),
+            'https://api.easypost.com/v2/shipments/shp_test/buy' => Http::response([
+                'postage_label' => ['label_url' => 'https://easypost-files.s3.us-west-2.amazonaws.com/label.png'],
+            ]),
+            'https://easypost-files.s3.us-west-2.amazonaws.com/label.png' => Http::response($image),
+        ]);
+
+        $owner = User::factory()->create();
+        $id = $this->actingAs($owner)->postJson('/api/labels', $this->shipment())
+            ->assertCreated()
+            ->assertJsonPath('easypost_shipment_id', 'shp_test')
+            ->json('id');
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/buy')
+            && $request['rate']['id'] === 'rate_3');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/label.png')
+            && ! $request->hasHeader('Authorization'));
+
+        $label = ShippingLabel::findOrFail($id);
+        $this->assertSame($owner->id, $label->user_id);
+        Storage::disk('local')->assertExists($label->file_path);
+        $this->assertSame($image, Storage::disk('local')->get($label->file_path));
+        $this->getJson('/api/labels')->assertJsonCount(1)->assertJsonPath('0.id', $id);
+        $this->get("/api/labels/{$id}")->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson('/api/labels')->assertExactJson([]);
+        $this->get("/api/labels/{$id}")->assertNotFound();
+        Http::assertSentCount(3);
+    }
+
+    public function test_no_usps_rate_creates_no_history_entry(): void
+    {
+        Http::fake([
+            'https://api.easypost.com/v2/shipments' => Http::response([
+                'id' => 'shp_test', 'mode' => 'test', 'rates' => [],
+            ]),
+        ]);
+
+        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'EasyPost returned no USPS rate. Check the addresses and parcel measurements.');
+
+        $this->assertDatabaseCount('shipping_labels', 0);
+        Http::assertSentCount(1);
+    }
+
+    public function test_production_shipments_are_never_purchased(): void
+    {
+        Http::fake([
+            'https://api.easypost.com/v2/shipments' => Http::response([
+                'id' => 'shp_live', 'mode' => 'production',
+                'rates' => [['carrier' => 'USPS', 'id' => 'rate_1', 'rate' => '4.00']],
+            ]),
+        ]);
+
+        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'EasyPost did not return a test shipment. Use a test key.');
+
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('shipping_labels', 0);
+    }
+
+    private function shipment(): array
+    {
+        $address = [
+            'name' => 'Test Recipient',
+            'street1' => '417 Montgomery St',
+            'city' => 'San Francisco',
+            'state' => 'CA',
+            'zip' => '94104',
+            'country' => 'US',
+        ];
+
+        return [
+            'from_address' => $address,
+            'to_address' => $address,
+            'parcel' => ['weight' => 8, 'length' => 8, 'width' => 6, 'height' => 2],
+        ];
+    }
+}
