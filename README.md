@@ -64,6 +64,8 @@ I used OpenSpec to keep the business rules visible while implementing the protot
 
 I took inspiration from Turno's vertical-slice approach and planned around one complete user flow. That slice runs from sign-in and label generation through private storage, history, and reprinting.
 
+To keep implementation time down, I focused automated tests on the Laravel backend, where label generation, persistence, and access control live. I verified the browser flow separately. The next step would be a repeatable end-to-end browser test that drives Next.js and Laravel together, including reprinting and access checks with two accounts.
+
 ## Limitations
 
 The prototype issues test labels and uses two seeded accounts. Keep both MySQL and `backend/storage/app/private` when moving the app. If EasyPost issues a label but the connection drops before local storage succeeds, the app does not recover it automatically.
