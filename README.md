@@ -50,8 +50,24 @@ Verified with PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
 - In `frontend/`, run `npm run lint` and `npm run build`.
 - The browser flow was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
 
-## Assumptions and next steps
+## Assumptions
 
 Laravel selects the cheapest USPS rate and requires a test-mode shipment before requesting a label. MySQL records the owner, required EasyPost shipment ID, and relative file path. Laravel downloads the label to its private storage disk because EasyPost limits image retention. Keep both MySQL and `backend/storage/app/private` when moving or backing up the prototype.
 
-Two locally seeded accounts are sufficient for evaluation. For a production version, I would add account management, address verification with user confirmation, and a recovery process that reconciles a provider issuance with local storage after an interrupted request. A shared private S3 disk would support multiple backend instances.
+Two locally seeded accounts are sufficient for evaluation.
+
+## What I'd do next
+
+- **Run CI on pull requests and pushes to `main`.** Run Laravel tests, Next.js lint, and the production build in GitHub Actions so each change shows a check result.
+- **Store label files in private S3 storage.** Give each Laravel instance access to the same files and check label ownership before serving them.
+- **Generate labels asynchronously through a shared queue.** Return a pending status when the request is accepted. Run multiple workers in parallel and scale their count based on the queue backlog, within EasyPost's limits. Make each job safe to retry so a redelivered message cannot buy a second label. Monitor the age of the oldest pending request and alert on sustained processing failures to distinguish a worker backlog from a provider outage.
+- **Make the label creation API idempotent.** Scope each idempotency key to the signed-in user. Repeated requests with the same key and shipment details return the existing request without adding another job. Reject reuse of the key with different details.
+- **Recover interrupted label purchases.** Save the EasyPost shipment ID before requesting the purchase. If the outcome is unclear after a timeout, check that shipment before retrying. If the label was already issued, download and store it without purchasing another one.
+- **Support cancellation and refunds.** Let the owner cancel a queued request before a worker starts purchasing the label. If the label has already been issued, request a refund through EasyPost when eligible and show its status until the carrier confirms or rejects it. [EasyPost refund policy](https://docs.easypost.com/docs/shipments/shipping-refund)
+- **Notify users when a label is ready.** Publish an event over a private WebSocket channel after the label is saved. Update the owner's history in place and show an unread notification in the bell menu with a link to open the label.
+- **Print labels in batches.** Let users select their own issued labels and download a single PDF for printing.
+- **Show shipment tracking.** Use carrier updates to show when a package is awaiting drop-off, in transit, out for delivery, or delivered. Display tracking separately from the label issuance status.
+- **Handle state changes via webhooks.** Verify incoming EasyPost events, process each event once, and update shipment and refund status. Publish label status changes to subscribers that need to react outside the browser.
+- **Add a circuit breaker for EasyPost.** Temporarily pause new calls after repeated failures, keep queued requests pending, and resume processing once the provider recovers.
+- **Let users choose a shipping rate.** Show available services with price and estimated delivery time so users can choose the cheapest, fastest, or another option.
+- **Show nearby drop-off locations.** List pickup and drop-off (PUDO) points where the chosen carrier accepts the package, with address and hours when available.
