@@ -58,6 +58,12 @@ Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
 - **One request completes label generation.** Laravel selects the cheapest USPS rate automatically and returns after saving the printable label. This keeps the prototype usable without setting up a queue or choosing a rate.
 - **Reprints use a private local copy.** EasyPost limits image retention. MySQL stores the owner, EasyPost shipment ID, and relative file path. Laravel checks ownership before serving the file.
 
+## Development approach
+
+I used OpenSpec to keep the business rules visible while implementing the prototype. Having the scope, expected behavior, and verification steps in one place made it easier to see what was being built and check it against the challenge.
+
+I took inspiration from Turno's vertical-slice approach and planned around one complete user flow. That slice runs from sign-in and label generation through private storage, history, and reprinting.
+
 ## Limitations
 
 The prototype issues test labels and uses two seeded accounts. Keep both MySQL and `backend/storage/app/private` when moving the app. If EasyPost issues a label but the connection drops before local storage succeeds, the app does not recover it automatically.
