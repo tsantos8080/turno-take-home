@@ -51,6 +51,8 @@ input { width: 100%; min-width: 0; color: var(--ink); border: 1px solid #adbeb1;
 .history li { border-top: 1px solid var(--line); padding: 12px 0; }
 .history li code { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
 .history li button { flex-shrink: 0; }
+.history-pagination { margin-top: 12px; flex-wrap: wrap; }
+.history-pagination button:disabled { cursor: default; }
 .print-label { display: none; }
 
 @media (max-width: 740px) {

@@ -5,6 +5,12 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Account = { name: string; email: string };
 type Label = { id: number; easypost_shipment_id: string; created_at: string };
+type LabelPage = {
+  data: Label[];
+  current_page: number;
+  prev_page_url: string | null;
+  next_page_url: string | null;
+};
 type Preview = { id: number; url: string };
 
 class ApiError extends Error {
@@ -26,6 +32,11 @@ async function request(path: string, options: RequestInit = {}) {
     throw new ApiError(data?.message ?? "The request failed. Please try again.", response.status);
   }
   return response;
+}
+
+async function fetchHistory(pageUrl?: string): Promise<LabelPage> {
+  const query = pageUrl ? new URL(pageUrl).search : "";
+  return (await request(`labels${query}`)).json();
 }
 
 async function post(path: string, body?: object) {
@@ -87,7 +98,7 @@ function dateTime(date: string) {
 
 export default function Home() {
   const [account, setAccount] = useState<Account | null>(null);
-  const [labels, setLabels] = useState<Label[]>([]);
+  const [history, setHistory] = useState<LabelPage | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -101,8 +112,8 @@ export default function Home() {
       try {
         const signedIn = await (await request("session")).json();
         if (active) setAccount(signedIn);
-        const history = await (await request("labels")).json();
-        if (active) setLabels(history);
+        const page = await fetchHistory();
+        if (active) setHistory(page);
       } catch (err) {
         if (active && !(err instanceof ApiError && err.status === 401)) {
           setError("Unable to load the workspace. Check that the backend is running.");
@@ -139,12 +150,16 @@ export default function Home() {
     setPreview({ id, url: URL.createObjectURL(file) });
   }
 
+  function navigateHistory(pageUrl: string | null) {
+    if (pageUrl) void run(async () => setHistory(await fetchHistory(pageUrl)));
+  }
+
   function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     void run(async () => {
       setAccount(await (await post("login", Object.fromEntries(data))).json());
-      setLabels(await (await request("labels")).json());
+      setHistory(await fetchHistory());
     });
   }
 
@@ -153,7 +168,7 @@ export default function Home() {
       await post("logout");
       setAccount(null);
       setPreview(null);
-      setLabels([]);
+      setHistory(null);
     });
   }
 
@@ -166,8 +181,15 @@ export default function Home() {
         to_address: getAddress(data, "to"),
         parcel: Object.fromEntries(measurements.map(([field]) => [field, Number(data.get(field))])),
       })).json();
-      setLabels((previous) => [label, ...previous]);
-      await openLabel(label.id);
+      try {
+        await openLabel(label.id);
+      } finally {
+        try {
+          setHistory(await fetchHistory());
+        } catch {
+          throw new Error("The label was created, but history could not be refreshed. Reload the page to update history.");
+        }
+      }
     });
   }
 
@@ -215,15 +237,23 @@ export default function Home() {
             )}
             <section className="panel" aria-labelledby="history-heading">
               <h2 id="history-heading">Label history</h2>
-              {labels.length === 0 ? <p className="empty">Your generated labels will appear here.</p> : (
+              {history?.data.length === 0 && <p className="empty">Your generated labels will appear here.</p>}
+              {!!history?.data.length && (
                 <ul className="history">
-                  {labels.map((label) => (
+                  {history.data.map((label) => (
                     <li key={label.id}>
                       <div><time dateTime={label.created_at}>{dateTime(label.created_at)}</time><code>{label.easypost_shipment_id}</code></div>
                       <button className="text-button" disabled={busy} onClick={() => void run(() => openLabel(label.id))}>Open label</button>
                     </li>
                   ))}
                 </ul>
+              )}
+              {history && (
+                <nav className="actions history-pagination" aria-label="Label history pagination">
+                  <button className="text-button" disabled={busy || history.prev_page_url === null} onClick={() => navigateHistory(history.prev_page_url)}>Previous</button>
+                  <span aria-live="polite">Page {history.current_page}</span>
+                  <button className="text-button" disabled={busy || history.next_page_url === null} onClick={() => navigateHistory(history.next_page_url)}>Next</button>
+                </nav>
               )}
             </section>
           </>

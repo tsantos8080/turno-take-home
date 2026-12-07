@@ -7,6 +7,7 @@ use App\Models\User;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -45,6 +46,66 @@ class ShippingLabelsTest extends TestCase
         $this->getJson('/api/labels')->assertUnauthorized();
         $this->postJson('/api/labels')->assertUnauthorized();
         $this->get('/api/labels/1')->assertUnauthorized();
+    }
+
+    public function test_history_paginates_only_the_owners_labels_without_a_count_query(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $ids = [];
+
+        foreach (range(1, 21) as $number) {
+            $ids[] = ShippingLabel::create([
+                'user_id' => $owner->id,
+                'easypost_shipment_id' => "shp_owner_{$number}",
+                'file_path' => 'labels/owner.png',
+            ])->id;
+            ShippingLabel::create([
+                'user_id' => $other->id,
+                'easypost_shipment_id' => "shp_other_{$number}",
+                'file_path' => 'labels/other.png',
+            ]);
+        }
+
+        $this->actingAs($owner);
+        DB::enableQueryLog();
+
+        try {
+            $firstPage = $this->getJson('/api/labels')
+                ->assertOk()
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertJsonPath('current_page', 1)
+                ->assertJsonPath('per_page', 20)
+                ->assertJsonPath('prev_page_url', null)
+                ->assertJsonPath('next_page_url', url('/api/labels?page=2'));
+
+            $this->assertSame(array_slice(array_reverse($ids), 0, 20), array_column($firstPage->json('data'), 'id'));
+
+            $this->getJson($firstPage->json('next_page_url'))
+                ->assertOk()
+                ->assertJsonPath('current_page', 2)
+                ->assertJsonPath('prev_page_url', url('/api/labels?page=1'))
+                ->assertJsonPath('next_page_url', null)
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $ids[0]);
+
+            $this->getJson('/api/labels?page=0')
+                ->assertOk()
+                ->assertJsonPath('current_page', 1)
+                ->assertJsonPath('data.0.id', $ids[20]);
+
+            $this->getJson('/api/labels?page=3')
+                ->assertOk()
+                ->assertJsonPath('current_page', 3)
+                ->assertJsonPath('data', [])
+                ->assertJsonPath('next_page_url', null);
+
+            foreach (DB::getQueryLog() as $query) {
+                $this->assertDoesNotMatchRegularExpression('/\bcount\s*\(/i', $query['query']);
+            }
+        } finally {
+            DB::disableQueryLog();
+        }
     }
 
     public function test_invalid_addresses_and_measurements_are_rejected_before_calling_easypost(): void
@@ -97,11 +158,11 @@ class ShippingLabelsTest extends TestCase
         $this->assertSame($owner->id, $label->user_id);
         Storage::disk('local')->assertExists($label->file_path);
         $this->assertSame($image, Storage::disk('local')->get($label->file_path));
-        $this->getJson('/api/labels')->assertJsonCount(1)->assertJsonPath('0.id', $id);
+        $this->getJson('/api/labels')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
         $this->get("/api/labels/{$id}")->assertOk()->assertHeader('Content-Type', 'image/png');
 
         $this->actingAs(User::factory()->create());
-        $this->getJson('/api/labels')->assertExactJson([]);
+        $this->getJson('/api/labels')->assertOk()->assertJsonPath('data', [])->assertJsonPath('next_page_url', null);
         $this->get("/api/labels/{$id}")->assertNotFound();
         Http::assertSentCount(3);
     }
