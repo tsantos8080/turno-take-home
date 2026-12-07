@@ -5,6 +5,7 @@ const backendUrl = "http://localhost:18000";
 
 export default defineConfig({
   testMatch: "*.spec.ts",
+  reporter: "list",
   workers: 1,
   globalTimeout: 240_000,
   use: { baseURL: frontendUrl, browserName: "chromium" },
