@@ -40,7 +40,7 @@ You need PHP 8.6 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, 
 
 ## Try it
 
-Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Harbor Dr, Redondo Beach, CA 90277** as the recipient. Use test names and a package of **8 oz, 8 × 6 × 2 in**. Select **Generate test label**, then **Print label**. To reprint, sign out, sign back in, and select **Open label** in the history. Sign in with the second account to see its separate history.
+Select **Create label** to open the form. Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Harbor Dr, Redondo Beach, CA 90277** as the recipient. Use test names and a package of **8 oz, 8 × 6 × 2 in**. Review the details and select **Generate test label**, then **Print label** in the preview dialog. To reprint, select **Open label** in the history. Sign in with the second account to see its separate history.
 
 The [demo in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) shows label generation, reprinting, and a second account being denied access to the same label. It also includes a sample test label.
 
@@ -63,8 +63,12 @@ Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16. GitHub A
 
 The prototype issues test labels and uses two seeded accounts. Keep both MySQL and `backend/storage/app/private` when moving the app. If EasyPost issues a label but the connection drops before local storage succeeds, the app does not recover it automatically.
 
+The label form checks required fields and U.S. address format. Confirming that the sender or recipient address is deliverable requires a separate verification.
+
 ## What I'd do next
 
+- **Form feedback.** Show an inline error when the user leaves an invalid field, clear it after correction, and keep step-level validation before advancing.
+- **Address verification.** Verify U.S. sender and recipient addresses with EasyPost before issuing a label. Show suggested corrections and let the user review them. [EasyPost Address Verification](https://docs.easypost.com/guides/address-verification-guide)
 - **Storage.** Move label files to private S3 so multiple backend instances can serve them.
 - **Async issuance and recovery.** Use a shared queue and scale workers based on the age of pending requests. Alert on repeated failures and pause calls during EasyPost outages with a circuit breaker. Reuse requests with the same idempotency key and check the saved shipment ID after a timeout before retrying a purchase.
 - **Cancellation and refunds.** Let owners cancel queued requests before purchase and request refunds for eligible issued labels. Show the refund outcome reported by EasyPost. [EasyPost refund policy](https://docs.easypost.com/docs/shipments/shipping-refund)
