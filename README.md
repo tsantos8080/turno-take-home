@@ -46,7 +46,7 @@ Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Har
 
 Verified with PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
 
-- In `backend/`, run `php artisan test`. The tests use SQLite in memory and simulated EasyPost responses. They cover login, input validation, cheapest USPS rate selection, label ownership, missing USPS rates, and blocking live purchases.
+- In `backend/`, run `php artisan test`. The tests use SQLite in memory and simulated EasyPost responses. They cover login, input validation, cheapest USPS rate selection, label ownership, invalid or missing USPS rates, failed label downloads, storage cleanup after a database error, and blocking live purchases.
 - In `frontend/`, run `npm run lint` and `npm run build`.
 - The browser flow was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
 

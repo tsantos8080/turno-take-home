@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ShippingLabel;
 use App\Models\User;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -69,6 +70,7 @@ class ShippingLabelsTest extends TestCase
         Http::fake([
             'https://api.easypost.com/v2/shipments' => Http::response([
                 'id' => 'shp_test', 'mode' => 'test', 'rates' => [
+                    null,
                     ['carrier' => 'USPS', 'id' => 'rate_1', 'rate' => '10.00'],
                     ['carrier' => 'UPS', 'id' => 'rate_2', 'rate' => '1.00'],
                     ['carrier' => 'USPS', 'id' => 'rate_3', 'rate' => '5.00'],
@@ -135,6 +137,75 @@ class ShippingLabelsTest extends TestCase
 
         Http::assertSentCount(1);
         $this->assertDatabaseCount('shipping_labels', 0);
+    }
+
+    public function test_malformed_rate_response_creates_no_history_entry(): void
+    {
+        Http::fake([
+            'https://api.easypost.com/v2/shipments' => Http::response([
+                'id' => 'shp_test', 'mode' => 'test', 'rates' => [null, 'invalid rate'],
+            ]),
+        ]);
+
+        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'EasyPost returned no USPS rate. Check the addresses and parcel measurements.');
+
+        $this->assertDatabaseCount('shipping_labels', 0);
+        Http::assertSentCount(1);
+    }
+
+    public function test_failed_label_download_leaves_no_file_or_history_entry(): void
+    {
+        $disk = Storage::fake('local');
+        $this->fakePurchasedLabel(Http::response('Unavailable', 503));
+
+        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'EasyPost did not return a printable PNG label.');
+
+        $this->assertDatabaseCount('shipping_labels', 0);
+        $this->assertSame([], $disk->allFiles('labels'));
+        Http::assertSentCount(3);
+    }
+
+    public function test_failed_database_write_removes_new_file_and_preserves_existing_label(): void
+    {
+        $owner = User::factory()->create();
+        $disk = Storage::fake('local');
+        $disk->put('labels/existing.png', 'existing label');
+        $existing = ShippingLabel::create([
+            'user_id' => $owner->id,
+            'easypost_shipment_id' => 'shp_test',
+            'file_path' => 'labels/existing.png',
+        ]);
+        $this->fakePurchasedLabel(Http::response("\x89PNG\r\n\x1a\nnew label"));
+
+        $this->actingAs($owner)->postJson('/api/labels', $this->shipment())
+            ->assertServerError()
+            ->assertJsonPath('message', 'The label was issued but could not be saved. Check the server logs before trying again.');
+
+        $this->assertDatabaseCount('shipping_labels', 1);
+        $this->assertModelExists($existing);
+        $this->assertSame(['labels/existing.png'], $disk->allFiles('labels'));
+        $this->assertSame('existing label', $disk->get('labels/existing.png'));
+        Http::assertSentCount(3);
+    }
+
+    private function fakePurchasedLabel(PromiseInterface $download): void
+    {
+        $file = 'https://easypost-files.s3.us-west-2.amazonaws.com/label.png';
+
+        Http::fake([
+            'https://api.easypost.com/v2/shipments' => Http::response([
+                'id' => 'shp_test', 'mode' => 'test',
+                'rates' => [['carrier' => 'USPS', 'id' => 'rate_test', 'rate' => '5.00']],
+            ]),
+            'https://api.easypost.com/v2/shipments/shp_test/buy' => Http::response([
+                'postage_label' => ['label_url' => $file],
+            ]),
+            $file => $download,
+        ]);
     }
 
     private function shipment(): array

@@ -39,7 +39,8 @@ class EasyPost
         }
 
         $rate = collect($created['rates'] ?? [])
-            ->filter(fn (array $rate) => ($rate['carrier'] ?? null) === 'USPS'
+            ->filter(fn (mixed $rate) => is_array($rate)
+                && ($rate['carrier'] ?? null) === 'USPS'
                 && is_numeric($rate['rate'] ?? null) && filled($rate['id'] ?? null))
             ->sortBy(fn (array $rate) => (float) $rate['rate'])
             ->first();
