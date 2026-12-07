@@ -50,8 +50,16 @@ Verified with PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
 - In `frontend/`, run `npm run lint` and `npm run build`.
 - The browser flow was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
 
-## Assumptions and next steps
+## Assumptions
 
 Laravel selects the cheapest USPS rate and requires a test-mode shipment before requesting a label. MySQL records the owner, required EasyPost shipment ID, and relative file path. Laravel downloads the label to its private storage disk because EasyPost limits image retention. Keep both MySQL and `backend/storage/app/private` when moving or backing up the prototype.
 
-Two locally seeded accounts are sufficient for evaluation. For a production version, I would add account management, address verification with user confirmation, and a recovery process that reconciles a provider issuance with local storage after an interrupted request. A shared private S3 disk would support multiple backend instances.
+Two locally seeded accounts are sufficient for evaluation.
+
+## What I'd do next
+
+- **CI and storage.** Run Laravel tests, Next.js lint, and the production build on PRs and pushes to `main`. Move label files to private S3 so multiple backend instances can serve them.
+- **Async issuance and recovery.** Use a shared queue and scale workers based on the age of pending requests. Alert on repeated failures and pause calls during EasyPost outages with a circuit breaker. Reuse requests with the same idempotency key and check the saved shipment ID after a timeout before retrying a purchase.
+- **Cancellation and refunds.** Let owners cancel queued requests before purchase and request refunds for eligible issued labels. Show the refund outcome reported by EasyPost. [EasyPost refund policy](https://docs.easypost.com/docs/shipments/shipping-refund)
+- **Updates and notifications.** Process EasyPost webhooks once per event to update tracking and refunds. Keep shipment tracking separate from label issuance. Send private WebSocket updates to the browser, show ready labels in the notification bell, and expose label state changes to other integrations via webhooks.
+- **Shipping and printing options.** Compare rates by price and estimated delivery, show compatible drop-off points (PUDO), and print multiple issued labels in a single PDF.
