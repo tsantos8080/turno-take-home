@@ -46,10 +46,11 @@ The [demo in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) 
 
 ## Verification
 
-Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16. GitHub Actions runs the Laravel tests, Next.js lint, and production build on PRs to `main` and pushes to `main`.
+Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16. GitHub Actions runs the Laravel tests, Next.js lint and build, and the browser test on PRs to `main` and pushes to `main`.
 
 - In `backend/`, run `php artisan test`. All 11 tests passed. They use in-memory SQLite and simulated EasyPost responses to cover login, validation, rate selection, ownership, and failure handling.
 - In `frontend/`, run `npm run lint` and `npm run build`.
+- For the end-to-end test, install the backend and frontend dependencies, then run `npm ci`, `npx playwright install chromium`, and `npm run test:e2e` in `e2e/`. It starts both apps on separate test ports and uses temporary SQLite storage and simulated EasyPost responses.
 - The browser flow was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
 
 ## Design decisions
