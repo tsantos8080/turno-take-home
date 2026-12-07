@@ -1,6 +1,6 @@
 # USPS Label Desk
 
-A Turno take-home prototype. Sign in, create a domestic USPS test label, and reprint it from your private history. The Next.js interface calls Laravel, which handles authentication, label generation, and storage. See [CHALLENGE.md](CHALLENGE.md) for the brief.
+A Turno take-home prototype for creating, printing, and reprinting domestic USPS test labels. Each user has a private label history. See [CHALLENGE.md](CHALLENGE.md) for the brief.
 
 ## Quick start
 
@@ -42,19 +42,25 @@ You need PHP 8.6 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, 
 
 Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Harbor Dr, Redondo Beach, CA 90277** as the recipient. Use test names and a package of **8 oz, 8 × 6 × 2 in**. Select **Generate test label**, then **Print label**. To reprint, sign out, sign back in, and select **Open label** in the history. Sign in with the second account to see its separate history.
 
+The [demo in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) shows label generation, reprinting, and a second account being denied access to the same label. It also includes a sample test label.
+
 ## Verification
 
-Verified with PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
+Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16.
 
-- In `backend/`, run `php artisan test`. The tests use SQLite in memory and simulated EasyPost responses. They cover login, input validation, cheapest USPS rate selection, label ownership, invalid or missing USPS rates, failed label downloads, storage cleanup after a database error, and blocking live purchases.
+- In `backend/`, run `php artisan test`. All 11 tests passed. They use in-memory SQLite and simulated EasyPost responses to cover login, validation, rate selection, ownership, and failure handling.
 - In `frontend/`, run `npm run lint` and `npm run build`.
 - The browser flow was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
 
-## Assumptions
+## Design decisions
 
-Laravel selects the cheapest USPS rate and requires a test-mode shipment before requesting a label. MySQL records the owner, required EasyPost shipment ID, and relative file path. Laravel downloads the label to its private storage disk because EasyPost limits image retention. Keep both MySQL and `backend/storage/app/private` when moving or backing up the prototype.
+- **Next.js and Laravel run separately.** Next.js handles the UI. Laravel owns the session and label permissions and makes every EasyPost call, keeping the provider key on the server.
+- **One request completes label generation.** Laravel selects the cheapest USPS rate automatically and returns after saving the printable label. This keeps the prototype usable without setting up a queue or choosing a rate.
+- **Reprints use a private local copy.** EasyPost limits image retention. MySQL stores the owner, EasyPost shipment ID, and relative file path. Laravel checks ownership before serving the file.
 
-Two locally seeded accounts are sufficient for evaluation.
+## Limitations
+
+The prototype issues test labels and uses two seeded accounts. Keep both MySQL and `backend/storage/app/private` when moving the app. If EasyPost issues a label but the connection drops before local storage succeeds, the app does not recover it automatically.
 
 ## What I'd do next
 
