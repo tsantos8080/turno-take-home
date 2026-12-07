@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shipping workspace – Create label wizard — USPS Label Desk</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#004AC6',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#DBEAFE',
+        'on-primary-container': '#1E3A8A',
+        'secondary': '#475569',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#F1F5F9',
+        'on-secondary-container': '#1E293B',
+        'tertiary': '#0369A1',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#E0F2FE',
+        'on-tertiary-container': '#0C4A6E',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'background': '#F8FAFC',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'surface-dim': '#F1F5F9',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F5F9',
+        'surface-container-high': '#E2E8F0',
+        'surface-container-highest': '#CBD5E1',
+        'on-surface': '#0F172A',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'outline': '#64748B',
+        'outline-variant': '#E2E8F0',
+        'inverse-surface': '#0F172A',
+        'inverse-on-surface': '#F8FAFC',
+        'inverse-primary': '#93C5FD',
+        'shadow': '#0F172A',
+        'scrim': '#0F172A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    @media print {
+      body * { visibility: hidden; }
+      #printable-usps-label, #printable-usps-label * { visibility: visible; }
+      #printable-usps-label {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 4in;
+        height: 6in;
+        margin: 0;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <!-- Application Header -->
+    <header class="bg-surface border-b border-outline-variant">
+      <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/>
+              <path d="M12 22V12"/>
+              <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/>
+              <path d="m7.5 4.27 9 5.15"/>
+            </svg>
+          </div>
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">
+            USPS Label Desk
+          </span>
+          <!-- Test mode badge -->
+          <span
+            data-component-id="badge-status"
+            data-component-type="badge"
+            data-component-variant="status"
+            role="status"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-warning-container text-on-warning-container border border-outline-variant shrink-0 whitespace-nowrap"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-on-warning-container" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Test mode</span>
+          </span>
+        </div>
+
+        <nav aria-label="Account" class="flex items-center gap-4 shrink-0">
+          <span data-design-text-token="body-sm" class="hidden sm:inline text-body-sm text-on-surface-variant">
+            ops@northstarparcel.com
+          </span>
+          <button
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            type="button"
+            class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded bg-surface border border-outline-variant text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change cursor-pointer whitespace-nowrap"
+          >
+            <svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" x2="9" y1="12" y2="12"/>
+            </svg>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Sign out</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-8 flex flex-col gap-6">
+      <!-- Page Heading with Create label CTA -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">
+            Shipping labels
+          </h1>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">
+            Create, manage, and print your USPS shipping labels.
+          </p>
+        </div>
+
+        <button
+          id="open-wizard-btn"
+          data-component-id="button-with-icon"
+          data-component-type="button"
+          data-component-variant="with-icon"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 h-10 px-5 rounded bg-primary text-on-primary hover:bg-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change shadow-sm cursor-pointer shrink-0 self-start sm:self-auto"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"/>
+            <path d="M12 5v14"/>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Create label</span>
+        </button>
+      </div>
+
+      <!-- Label Preview Card (hidden by default; shown after wizard creation or Open label) -->
+      <article
+        id="label-preview-card"
+        data-component-id="card-outlined"
+        data-component-type="card"
+        data-component-variant="action"
+        class="hidden bg-surface border border-outline-variant rounded-md shadow-xs overflow-hidden"
+      >
+        <header class="px-6 py-4 border-b border-outline-variant flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">
+              Label preview
+            </h2>
+            <span id="preview-shipment-id" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant bg-surface-container px-2 py-0.5 rounded border border-outline-variant">
+              shp_7f3a91c8d4e24b10
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <button
+              id="close-preview-btn"
+              data-component-id="button-secondary-lg"
+              data-component-type="button"
+              data-component-variant="secondary"
+              type="button"
+              class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded bg-surface border border-outline-variant text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18"/>
+                <path d="m6 6 12 12"/>
+              </svg>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Close preview</span>
+            </button>
+
+            <button
+              id="print-label-btn"
+              data-component-id="button-with-icon"
+              data-component-type="button"
+              data-component-variant="with-icon"
+              type="button"
+              onclick="window.print()"
+              class="inline-flex items-center justify-center gap-2 h-10 px-5 rounded bg-primary text-on-primary hover:bg-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change shadow-sm cursor-pointer"
+            >
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                <rect x="6" y="14" width="12" height="8" rx="1"/>
+              </svg>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Print label</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="bg-surface-container p-8 flex items-center justify-center">
+          <div
+            id="printable-usps-label"
+            class="w-full max-w-sm aspect-[2/3] bg-surface text-on-surface border-2 border-on-surface shadow-sm flex flex-col justify-between p-4 select-none"
+            aria-label="USPS Priority Mail 4x6 Shipping Label Preview"
+          >
+            <div class="border-b-2 border-on-surface pb-2.5 flex items-stretch justify-between gap-3">
+              <div class="border-2 border-on-surface w-14 h-14 flex items-center justify-center shrink-0">
+                <span class="font-headline text-headline-lg font-bold leading-none">P</span>
+              </div>
+              <div class="flex-1 flex flex-col justify-between items-end text-right">
+                <div class="border border-on-surface px-2 py-1 text-right">
+                  <div class="font-label text-label-sm font-bold leading-tight uppercase">US POSTAGE PAID</div>
+                  <div class="font-mono text-label-sm leading-tight">EASYPOST TEST</div>
+                  <div class="font-mono text-label-sm leading-tight">DO NOT MAIL</div>
+                </div>
+              </div>
+            </div>
+            <div class="border-b-2 border-on-surface py-1.5 text-center">
+              <div class="font-headline text-headline-sm font-bold tracking-wide uppercase">USPS PRIORITY MAIL</div>
+            </div>
+            <div class="py-2.5 border-b border-on-surface flex justify-between items-start gap-2 text-body-sm">
+              <div id="preview-from-block" class="font-mono text-label-sm leading-snug uppercase">
+                <div class="font-bold">FROM:</div>
+                <div>NORTHSTAR PARCEL FULFILLMENT</div>
+                <div>415 TOWNSEND ST STE 200</div>
+                <div>SAN FRANCISCO CA 94107</div>
+              </div>
+              <div id="preview-meta-block" class="font-mono text-label-sm text-right shrink-0 tabular-nums">
+                <div>12/07/2026</div>
+                <div>WT: 14.5 OZ</div>
+                <div>ZONE 4</div>
+              </div>
+            </div>
+            <div class="py-4 border-b-2 border-on-surface flex-1 flex flex-col justify-center">
+              <div class="font-mono text-label-sm font-bold mb-1">SHIP TO:</div>
+              <div id="preview-to-block" class="font-mono text-body-md font-semibold leading-snug pl-3 uppercase">
+                <div>ELENA ROSTOVA</div>
+                <div>1420 NW FLANDERS ST</div>
+                <div>PORTLAND OR 97209</div>
+              </div>
+            </div>
+            <div class="pt-3 flex flex-col items-center gap-2">
+              <div class="font-headline text-label-sm font-bold tracking-wider uppercase">USPS TRACKING #</div>
+              <svg class="w-full h-16 text-on-surface" viewBox="0 0 280 56" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="0" width="3" height="56"/><rect x="10" y="0" width="2" height="56"/><rect x="15" y="0" width="5" height="56"/><rect x="23" y="0" width="2" height="56"/><rect x="28" y="0" width="4" height="56"/><rect x="35" y="0" width="1" height="56"/><rect x="39" y="0" width="3" height="56"/><rect x="46" y="0" width="5" height="56"/><rect x="54" y="0" width="2" height="56"/><rect x="59" y="0" width="2" height="56"/><rect x="64" y="0" width="4" height="56"/><rect x="72" y="0" width="3" height="56"/><rect x="78" y="0" width="1" height="56"/><rect x="82" y="0" width="5" height="56"/><rect x="90" y="0" width="2" height="56"/><rect x="95" y="0" width="3" height="56"/><rect x="101" y="0" width="4" height="56"/><rect x="108" y="0" width="2" height="56"/><rect x="114" y="0" width="5" height="56"/><rect x="122" y="0" width="1" height="56"/><rect x="126" y="0" width="3" height="56"/><rect x="132" y="0" width="4" height="56"/><rect x="140" y="0" width="2" height="56"/><rect x="145" y="0" width="3" height="56"/><rect x="151" y="0" width="5" height="56"/><rect x="159" y="0" width="2" height="56"/><rect x="164" y="0" width="2" height="56"/><rect x="169" y="0" width="4" height="56"/><rect x="176" y="0" width="1" height="56"/><rect x="180" y="0" width="5" height="56"/><rect x="188" y="0" width="3" height="56"/><rect x="194" y="0" width="2" height="56"/><rect x="199" y="0" width="4" height="56"/><rect x="206" y="0" width="2" height="56"/><rect x="211" y="0" width="5" height="56"/><rect x="219" y="0" width="2" height="56"/><rect x="224" y="0" width="3" height="56"/><rect x="230" y="0" width="1" height="56"/><rect x="234" y="0" width="4" height="56"/><rect x="242" y="0" width="2" height="56"/><rect x="247" y="0" width="5" height="56"/><rect x="255" y="0" width="2" height="56"/><rect x="260" y="0" width="4" height="56"/><rect x="267" y="0" width="2" height="56"/><rect x="272" y="0" width="4" height="56"/>
+              </svg>
+              <div id="preview-tracking-number" class="font-mono text-label-md font-bold tracking-wider tabular-nums">
+                9400 1118 9922 3847 1092 44
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Label History Card -->
+      <article
+        data-component-id="table-standard"
+        data-component-type="table"
+        data-component-variant="standard"
+        class="bg-surface border border-outline-variant rounded-md shadow-xs overflow-hidden"
+      >
+        <header class="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-4">
+          <div>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">
+              Label history
+            </h2>
+            <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">
+              Previously generated domestic USPS test labels.
+            </p>
+          </div>
+          <!-- Subtle State Switcher for Reviewing History States -->
+          <div class="flex items-center gap-2 text-label-sm">
+            <span class="text-outline">View state:</span>
+            <button type="button" data-history-state="populated" class="history-state-btn text-primary font-medium hover:underline cursor-pointer">Populated</button>
+            <span class="text-outline-variant" aria-hidden="true">·</span>
+            <button type="button" data-history-state="empty" class="history-state-btn text-on-surface-variant hover:underline cursor-pointer">Empty</button>
+            <span class="text-outline-variant" aria-hidden="true">·</span>
+            <button type="button" data-history-state="loading" class="history-state-btn text-on-surface-variant hover:underline cursor-pointer">Loading</button>
+            <span class="text-outline-variant" aria-hidden="true">·</span>
+            <button type="button" data-history-state="error" class="history-state-btn text-on-surface-variant hover:underline cursor-pointer">Error</button>
+          </div>
+        </header>
+
+        <!-- Filter Bar: Tracking Number & Creation Date Range -->
+        <div class="px-6 py-3 bg-surface border-b border-outline-variant flex flex-wrap items-end gap-4">
+          <div class="flex flex-col gap-1 flex-1 min-w-60">
+            <label for="tracking-filter-input" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">
+              Tracking number
+            </label>
+            <div class="relative flex items-center w-full">
+              <svg class="w-4 h-4 text-outline absolute left-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input
+                id="tracking-filter-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="Search by tracking number"
+                class="h-9 w-full rounded border border-outline-variant bg-surface pl-9 pr-9 text-body-md text-on-surface placeholder:text-outline tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change"
+              >
+              <button
+                id="clear-tracking-filter-btn"
+                type="button"
+                aria-label="Clear tracking number filter"
+                class="hidden absolute right-1.5 inline-flex items-center justify-center w-6 h-6 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/>
+                  <path d="m6 6 12 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1 w-full sm:w-44">
+            <label for="created-from-input" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">
+              Created from
+            </label>
+            <input
+              id="created-from-input"
+              type="date"
+              class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change"
+            >
+          </div>
+
+          <div class="flex flex-col gap-1 w-full sm:w-44">
+            <label for="created-to-input" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">
+              Created to
+            </label>
+            <input
+              id="created-to-input"
+              type="date"
+              class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change"
+            >
+          </div>
+        </div>
+
+        <!-- Populated State -->
+        <div id="history-populated" class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-surface-container-low border-b border-outline-variant">
+                <th scope="col" class="px-6 py-3">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">EasyPost shipment ID</span>
+                </th>
+                <th scope="col" class="px-6 py-3">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Created at</span>
+                </th>
+                <th scope="col" class="px-6 py-3 text-right">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-outline-variant">
+              <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">shp_7f3a91c8d4e24b10</span>
+                </td>
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant tabular-nums">Dec 7, 2026, 2:41 PM</span>
+                </td>
+                <td class="px-6 py-3.5 text-right">
+                  <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                      <path d="M10 9H8"/>
+                      <path d="M16 13H8"/>
+                      <path d="M16 17H8"/>
+                    </svg>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Open label</span>
+                  </button>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">shp_4b92e10a7c3f4981</span>
+                </td>
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant tabular-nums">Dec 7, 2026, 1:18 PM</span>
+                </td>
+                <td class="px-6 py-3.5 text-right">
+                  <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                      <path d="M10 9H8"/>
+                      <path d="M16 13H8"/>
+                      <path d="M16 17H8"/>
+                    </svg>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Open label</span>
+                  </button>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">shp_9d11c54e2b884a22</span>
+                </td>
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant tabular-nums">Dec 6, 2026, 5:04 PM</span>
+                </td>
+                <td class="px-6 py-3.5 text-right">
+                  <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                      <path d="M10 9H8"/>
+                      <path d="M16 13H8"/>
+                      <path d="M16 17H8"/>
+                    </svg>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Open label</span>
+                  </button>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">shp_2a68f09d1e4c4719</span>
+                </td>
+                <td class="px-6 py-3.5">
+                  <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant tabular-nums">Dec 6, 2026, 11:32 AM</span>
+                </td>
+                <td class="px-6 py-3.5 text-right">
+                  <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                      <path d="M10 9H8"/>
+                      <path d="M16 13H8"/>
+                      <path d="M16 17H8"/>
+                    </svg>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Open label</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="history-empty" class="hidden px-6 py-12 flex flex-col items-center justify-center text-center gap-3">
+          <div class="w-10 h-10 rounded-md bg-surface-container text-outline flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/>
+              <path d="M12 22V12"/>
+              <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/>
+            </svg>
+          </div>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">
+            Your generated labels will appear here.
+          </p>
+        </div>
+
+        <!-- Loading State (stable table skeleton) -->
+        <div id="history-loading" class="hidden overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-surface-container-low border-b border-outline-variant">
+                <th scope="col" class="px-6 py-3"><span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">EasyPost shipment ID</span></th>
+                <th scope="col" class="px-6 py-3"><span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Created at</span></th>
+                <th scope="col" class="px-6 py-3 text-right"><span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant">
+              <tr><td class="px-6 py-4"><div class="h-4 w-44 rounded bg-surface-container-high"></div></td><td class="px-6 py-4"><div class="h-4 w-36 rounded bg-surface-container-high"></div></td><td class="px-6 py-4 text-right"><div class="h-8 w-24 rounded bg-surface-container-high inline-block"></div></td></tr>
+              <tr><td class="px-6 py-4"><div class="h-4 w-40 rounded bg-surface-container-high"></div></td><td class="px-6 py-4"><div class="h-4 w-32 rounded bg-surface-container-high"></div></td><td class="px-6 py-4 text-right"><div class="h-8 w-24 rounded bg-surface-container-high inline-block"></div></td></tr>
+              <tr><td class="px-6 py-4"><div class="h-4 w-44 rounded bg-surface-container-high"></div></td><td class="px-6 py-4"><div class="h-4 w-36 rounded bg-surface-container-high"></div></td><td class="px-6 py-4 text-right"><div class="h-8 w-24 rounded bg-surface-container-high inline-block"></div></td></tr>
+              <tr><td class="px-6 py-4"><div class="h-4 w-40 rounded bg-surface-container-high"></div></td><td class="px-6 py-4"><div class="h-4 w-32 rounded bg-surface-container-high"></div></td><td class="px-6 py-4 text-right"><div class="h-8 w-24 rounded bg-surface-container-high inline-block"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Error State -->
+        <div id="history-error" class="hidden px-6 py-10 flex flex-col items-center justify-center text-center gap-3">
+          <div class="w-10 h-10 rounded-md bg-error-container text-on-error-container flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" x2="12" y1="8" y2="12"/>
+              <line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">
+              Unable to load label history
+            </p>
+            <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">
+              The server returned an error while fetching your labels. Please try again.
+            </p>
+          </div>
+          <button id="retry-history-btn" type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Retry</span>
+          </button>
+        </div>
+
+        <!-- Dedicated Server-side Pagination Footer -->
+        <footer class="px-6 py-3 bg-surface-container-low border-t border-outline-variant flex items-center justify-between">
+          <button
+            id="prev-page-btn"
+            type="button"
+            disabled
+            class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer disabled:text-on-surface-variant disabled:bg-surface-container disabled:cursor-not-allowed"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"/>
+            </svg>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Previous</span>
+          </button>
+
+          <span id="page-indicator" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">
+            Page 1
+          </span>
+
+          <button
+            id="next-page-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer disabled:text-outline disabled:bg-surface-container-low disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <span data-design-text-token="label-md" class="font-label text-label-md">Next</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6"/>
+            </svg>
+          </button>
+        </footer>
+      </article>
+    </main>
+  </div>
+
+  <!-- Interactive Create Label Wizard Dialog (closed by default) -->
+  <div
+    id="create-label-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wizard-modal-title"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/40"
+  >
+    <div
+      id="wizard-dialog-panel"
+      class="w-full max-w-xl max-h-[calc(100vh-2rem)] bg-surface border border-outline-variant rounded-lg shadow-lg flex flex-col overflow-hidden"
+    >
+      <!-- Modal Header -->
+      <header class="px-6 py-4 border-b border-outline-variant flex items-start justify-between gap-4 shrink-0">
+        <div class="flex flex-col gap-1">
+          <span id="wizard-step-eyebrow" data-design-text-token="label-sm" class="font-label text-label-sm text-primary">
+            Step 1 of 4 — Sender
+          </span>
+          <h2 id="wizard-modal-title" data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">
+            Sender address
+          </h2>
+        </div>
+        <button
+          id="close-wizard-btn"
+          data-component-id="button-icon"
+          data-component-type="button"
+          data-component-variant="icon"
+          type="button"
+          aria-label="Close dialog"
+          class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change cursor-pointer shrink-0"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </header>
+
+      <!-- Step Progress Bar -->
+      <div class="px-6 py-2.5 bg-surface-container-low border-b border-outline-variant grid grid-cols-4 gap-2 shrink-0" aria-label="Wizard steps">
+        <div data-step-pill="1" class="flex items-center gap-1.5 text-primary font-medium">
+          <span class="w-5 h-5 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center shrink-0">1</span>
+          <span data-design-text-token="label-sm" class="text-label-sm truncate">Sender</span>
+        </div>
+        <div data-step-pill="2" class="flex items-center gap-1.5 text-on-surface-variant">
+          <span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant text-label-sm flex items-center justify-center shrink-0">2</span>
+          <span data-design-text-token="label-sm" class="text-label-sm truncate">Recipient</span>
+        </div>
+        <div data-step-pill="3" class="flex items-center gap-1.5 text-on-surface-variant">
+          <span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant text-label-sm flex items-center justify-center shrink-0">3</span>
+          <span data-design-text-token="label-sm" class="text-label-sm truncate">Package</span>
+        </div>
+        <div data-step-pill="4" class="flex items-center gap-1.5 text-on-surface-variant">
+          <span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant text-label-sm flex items-center justify-center shrink-0">4</span>
+          <span data-design-text-token="label-sm" class="text-label-sm truncate">Review</span>
+        </div>
+      </div>
+
+      <!-- Scrollable Modal Body -->
+      <form id="wizard-form" class="flex-1 overflow-y-auto p-6 flex flex-col gap-5" novalidate>
+        <!-- Inline Step Validation Banner -->
+        <div
+          id="wizard-error-banner"
+          role="alert"
+          class="hidden rounded border border-error/30 bg-error-container px-4 py-2.5 flex items-start gap-2.5"
+        >
+          <svg class="w-4 h-4 text-on-error-container shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" x2="12" y1="8" y2="12"/>
+            <line x1="12" x2="12.01" y1="16" y2="16"/>
+          </svg>
+          <span id="wizard-error-text" data-design-text-token="body-sm" class="text-body-sm text-on-error-container">
+            Please complete all required fields in this step before continuing.
+          </span>
+        </div>
+
+        <!-- Step 1: Sender Address -->
+        <section id="wizard-step-1" class="flex flex-col gap-4">
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">
+            Domestic United States origin address printed in the return section.
+          </p>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Full name</span>
+            <input id="wiz-from-name" type="text" value="Northstar Parcel Fulfillment" required class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Street address</span>
+            <input id="wiz-from-street" type="text" value="415 Townsend St" required class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">
+              Apartment or suite <span class="text-outline font-normal">(optional)</span>
+            </span>
+            <input id="wiz-from-apt" type="text" value="Suite 200" placeholder="Apt, suite, unit" class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+          </label>
+          <div class="grid grid-cols-6 gap-3">
+            <label class="col-span-3 flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">City</span>
+              <input id="wiz-from-city" type="text" value="San Francisco" required class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+            </label>
+            <label class="col-span-1 flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">State</span>
+              <input id="wiz-from-state" type="text" value="CA" maxlength="2" required class="h-9 w-full rounded border border-outline-variant bg-surface px-2.5 text-body-md text-on-surface uppercase focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+            </label>
+            <label class="col-span-2 flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">ZIP code</span>
+              <input id="wiz-from-zip" type="text" value="94107" inputmode="numeric" maxlength="10" required class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+            </label>
+          </div>
+        </section>
+
+        <!-- Step 2: Recipient Address -->
+        <section id="wizard-step-2" class="hidden flex flex-col gap-4">
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">
+            Domestic United States destination address for delivery.
+          </p>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Full name</span>
+            <input id="wiz-to-name" type="text" value="Elena Rostova" required placeholder="Recipient full name" class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Street address</span>
+            <input id="wiz-to-street" type="text" value="1420 NW Flanders St" required placeholder="Street number and name" class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">
+              Apartment or suite <span class="text-outline font-normal">(optional)</span>
+            </span>
+            <input id="wiz-to-apt" type="text" placeholder="Apt, suite, unit" class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+          </label>
+          <div class="grid grid-cols-6 gap-3">
+            <label class="col-span-3 flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">City</span>
+              <input id="wiz-to-city" type="text" value="Portland" required class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+            </label>
+            <label class="col-span-1 flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">State</span>
+              <input id="wiz-to-state" type="text" value="OR" maxlength="2" required class="h-9 w-full rounded border border-outline-variant bg-surface px-2.5 text-body-md text-on-surface uppercase focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+            </label>
+            <label class="col-span-2 flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">ZIP code</span>
+              <input id="wiz-to-zip" type="text" value="97209" inputmode="numeric" maxlength="10" required class="h-9 w-full rounded border border-outline-variant bg-surface px-3 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+            </label>
+          </div>
+        </section>
+
+        <!-- Step 3: Package Details -->
+        <section id="wizard-step-3" class="hidden flex flex-col gap-4">
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">
+            Enter parcel weight and outer dimensions for EasyPost rate calculation.
+          </p>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Weight (oz)</span>
+              <div class="relative flex items-center">
+                <input id="wiz-weight" type="number" step="0.1" min="0.1" value="14.5" required class="h-9 w-full rounded border border-outline-variant bg-surface pl-3 pr-9 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                <span data-design-text-token="label-sm" class="absolute right-3 text-label-sm text-outline pointer-events-none">oz</span>
+              </div>
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Length (in)</span>
+              <div class="relative flex items-center">
+                <input id="wiz-length" type="number" step="0.1" min="0.1" value="10" required class="h-9 w-full rounded border border-outline-variant bg-surface pl-3 pr-8 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                <span data-design-text-token="label-sm" class="absolute right-3 text-label-sm text-outline pointer-events-none">in</span>
+              </div>
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Width (in)</span>
+              <div class="relative flex items-center">
+                <input id="wiz-width" type="number" step="0.1" min="0.1" value="8" required class="h-9 w-full rounded border border-outline-variant bg-surface pl-3 pr-8 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                <span data-design-text-token="label-sm" class="absolute right-3 text-label-sm text-outline pointer-events-none">in</span>
+              </div>
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Height (in)</span>
+              <div class="relative flex items-center">
+                <input id="wiz-height" type="number" step="0.1" min="0.1" value="4" required class="h-9 w-full rounded border border-outline-variant bg-surface pl-3 pr-8 text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                <span data-design-text-token="label-sm" class="absolute right-3 text-label-sm text-outline pointer-events-none">in</span>
+              </div>
+            </label>
+          </div>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant pt-1">
+            Test labels are generated in EasyPost test mode and do not purchase real postage.
+          </p>
+        </section>
+
+        <!-- Step 4: Review -->
+        <section id="wizard-step-4" class="hidden flex flex-col gap-4">
+          <div class="rounded-md border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Sender address</span>
+              <button type="button" data-jump-step="1" class="text-label-sm font-label text-primary hover:underline cursor-pointer">Edit</button>
+            </div>
+            <p id="review-sender-summary" data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant"></p>
+          </div>
+
+          <div class="rounded-md border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Recipient address</span>
+              <button type="button" data-jump-step="2" class="text-label-sm font-label text-primary hover:underline cursor-pointer">Edit</button>
+            </div>
+            <p id="review-recipient-summary" data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant"></p>
+          </div>
+
+          <div class="rounded-md border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Package details</span>
+              <button type="button" data-jump-step="3" class="text-label-sm font-label text-primary hover:underline cursor-pointer">Edit</button>
+            </div>
+            <p id="review-package-summary" data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant tabular-nums"></p>
+          </div>
+
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">
+            Test labels are generated in EasyPost test mode and do not purchase real postage.
+          </p>
+        </section>
+      </form>
+
+      <!-- Modal Footer -->
+      <footer class="px-6 py-4 bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3 shrink-0">
+        <button
+          id="wizard-back-btn"
+          type="button"
+          class="hidden inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change cursor-pointer"
+        >
+          <span data-design-text-token="label-md" class="font-label text-label-md">Back</span>
+        </button>
+
+        <div class="flex-1"></div>
+
+        <button
+          id="wizard-next-btn"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded bg-primary text-on-primary hover:bg-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change shadow-sm cursor-pointer"
+        >
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Next</span>
+        </button>
+
+        <button
+          id="wizard-submit-btn"
+          type="button"
+          class="hidden inline-flex items-center justify-center gap-2 h-10 px-5 rounded bg-primary text-on-primary hover:bg-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors duration-state-change shadow-sm cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+          <svg id="wizard-submit-spinner" class="w-4 h-4 animate-spin hidden shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+          </svg>
+          <span id="wizard-submit-label" data-design-text-token="label-lg" class="font-label text-label-lg">Create label</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const pages = {
+        1: [
+          { id: 'shp_7f3a91c8d4e24b10', date: 'Dec 7, 2026, 2:41 PM', isoDate: '2026-12-07', tracking: '9400111899223847109244' },
+          { id: 'shp_4b92e10a7c3f4981', date: 'Dec 7, 2026, 1:18 PM', isoDate: '2026-12-07', tracking: '9400111899223847108812' },
+          { id: 'shp_9d11c54e2b884a22', date: 'Dec 6, 2026, 5:04 PM', isoDate: '2026-12-06', tracking: '9400111899223847107409' },
+          { id: 'shp_2a68f09d1e4c4719', date: 'Dec 6, 2026, 11:32 AM', isoDate: '2026-12-06', tracking: '9400111899223847106155' }
+        ],
+        2: [
+          { id: 'shp_8c41d32f9a1b4e05', date: 'Dec 5, 2026, 4:15 PM', isoDate: '2026-12-05', tracking: '9400111899223847105301' },
+          { id: 'shp_1e74b88c3d024f63', date: 'Dec 5, 2026, 10:22 AM', isoDate: '2026-12-05', tracking: '9400111899223847104920' },
+          { id: 'shp_5f09a21e6c7d4118', date: 'Dec 4, 2026, 3:50 PM', isoDate: '2026-12-04', tracking: '9400111899223847103877' },
+          { id: 'shp_3d82e67b4a904c31', date: 'Dec 4, 2026, 9:12 AM', isoDate: '2026-12-04', tracking: '9400111899223847102214' }
+        ],
+        3: [
+          { id: 'shp_6a15c90d8e234b74', date: 'Dec 3, 2026, 2:08 PM', isoDate: '2026-12-03', tracking: '9400111899223847101190' },
+          { id: 'shp_0b47f12a5c894d56', date: 'Dec 2, 2026, 4:44 PM', isoDate: '2026-12-02', tracking: '9400111899223847100438' }
+        ]
+      };
+      const allRows = pages[1].concat(pages[2], pages[3]);
+      let currentPage = 1;
+      const totalPages = 3;
+
+      const tbody = document.getElementById('history-tbody');
+      const prevBtn = document.getElementById('prev-page-btn');
+      const nextBtn = document.getElementById('next-page-btn');
+      const pageIndicator = document.getElementById('page-indicator');
+      const filterInput = document.getElementById('tracking-filter-input');
+      const clearFilterBtn = document.getElementById('clear-tracking-filter-btn');
+      const createdFromInput = document.getElementById('created-from-input');
+      const createdToInput = document.getElementById('created-to-input');
+
+      const panels = {
+        populated: document.getElementById('history-populated'),
+        empty: document.getElementById('history-empty'),
+        loading: document.getElementById('history-loading'),
+        error: document.getElementById('history-error')
+      };
+
+      function showHistoryState(state) {
+        Object.keys(panels).forEach(function (k) {
+          panels[k].classList.toggle('hidden', k !== state);
+        });
+        document.querySelectorAll('.history-state-btn').forEach(function (btn) {
+          const active = btn.getAttribute('data-history-state') === state;
+          btn.classList.toggle('text-primary', active);
+          btn.classList.toggle('font-medium', active);
+          btn.classList.toggle('text-on-surface-variant', !active);
+        });
+        if (state === 'loading' || state === 'empty' || state === 'error') {
+          prevBtn.disabled = true;
+          nextBtn.disabled = true;
+        } else {
+          prevBtn.disabled = currentPage <= 1;
+          nextBtn.disabled = currentPage >= totalPages;
+        }
+      }
+
+      function renderRows(rows) {
+        tbody.innerHTML = rows.map(function (row) {
+          return '<tr data-tracking="' + row.tracking + '" data-created-date="' + row.isoDate + '" class="hover:bg-surface-container-low transition-colors duration-state-change">' +
+            '<td class="px-6 py-3.5"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">' + row.id + '</span></td>' +
+            '<td class="px-6 py-3.5"><span data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant tabular-nums">' + row.date + '</span></td>' +
+            '<td class="px-6 py-3.5 text-right"><button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container transition-colors duration-state-change cursor-pointer">' +
+            '<svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>' +
+            '<span data-design-text-token="label-md" class="font-label text-label-md">Open label</span></button></td></tr>';
+        }).join('');
+      }
+
+      function renderPage(page) {
+        currentPage = page;
+        pageIndicator.textContent = 'Page ' + page;
+        renderRows(pages[page]);
+        showHistoryState('populated');
+      }
+
+      function applyFilters() {
+        const query = filterInput.value.replace(/\s+/g, '').trim();
+        const fromDate = createdFromInput.value;
+        const toDate = createdToInput.value;
+        clearFilterBtn.classList.toggle('hidden', filterInput.value.length === 0);
+
+        if (!query && !fromDate && !toDate) {
+          renderPage(currentPage);
+          return;
+        }
+        const matched = allRows.filter(function (row) {
+          if (query && row.tracking.indexOf(query) === -1) return false;
+          if (fromDate && row.isoDate < fromDate) return false;
+          if (toDate && row.isoDate > toDate) return false;
+          return true;
+        });
+        if (matched.length === 0) {
+          showHistoryState('empty');
+        } else {
+          renderRows(matched);
+          showHistoryState('populated');
+          prevBtn.disabled = true;
+          nextBtn.disabled = true;
+        }
+      }
+
+      filterInput.addEventListener('input', applyFilters);
+      createdFromInput.addEventListener('change', applyFilters);
+      createdToInput.addEventListener('change', applyFilters);
+      clearFilterBtn.addEventListener('click', function () {
+        filterInput.value = '';
+        applyFilters();
+        filterInput.focus();
+      });
+
+      prevBtn.addEventListener('click', function () {
+        if (currentPage > 1) {
+          showHistoryState('loading');
+          setTimeout(function () { renderPage(currentPage - 1); }, 350);
+        }
+      });
+
+      nextBtn.addEventListener('click', function () {
+        if (currentPage < totalPages) {
+          showHistoryState('loading');
+          setTimeout(function () { renderPage(currentPage + 1); }, 350);
+        }
+      });
+
+      document.querySelectorAll('.history-state-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          showHistoryState(btn.getAttribute('data-history-state'));
+        });
+      });
+
+      document.getElementById('retry-history-btn').addEventListener('click', function () {
+        showHistoryState('loading');
+        setTimeout(function () { renderPage(currentPage); }, 400);
+      });
+
+      // Label Preview Card integration
+      const previewCard = document.getElementById('label-preview-card');
+      const previewShipmentId = document.getElementById('preview-shipment-id');
+      const previewFromBlock = document.getElementById('preview-from-block');
+      const previewToBlock = document.getElementById('preview-to-block');
+      const previewMetaBlock = document.getElementById('preview-meta-block');
+      const previewTracking = document.getElementById('preview-tracking-number');
+      const closePreviewBtn = document.getElementById('close-preview-btn');
+
+      function openPreview(shipmentId, tracking, fromData, toData, weight) {
+        previewShipmentId.textContent = shipmentId;
+        if (fromData) {
+          const fromApt = fromData.apt ? ' ' + fromData.apt : '';
+          previewFromBlock.innerHTML = '<div class="font-bold">FROM:</div><div>' + fromData.name + '</div><div>' + fromData.street + fromApt + '</div><div>' + fromData.city + ' ' + fromData.state + ' ' + fromData.zip + '</div>';
+        }
+        if (toData) {
+          const toApt = toData.apt ? ' ' + toData.apt : '';
+          previewToBlock.innerHTML = '<div>' + toData.name + '</div><div>' + toData.street + toApt + '</div><div>' + toData.city + ' ' + toData.state + ' ' + toData.zip + '</div>';
+        }
+        if (weight) {
+          previewMetaBlock.innerHTML = '<div>12/07/2026</div><div>WT: ' + weight + ' OZ</div><div>ZONE 4</div>';
+        }
+        if (tracking) {
+          previewTracking.textContent = tracking.replace(/(.{4})/g, '$1 ').trim();
+        }
+        previewCard.classList.remove('hidden');
+        previewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      closePreviewBtn.addEventListener('click', function () {
+        previewCard.classList.add('hidden');
+      });
+
+      tbody.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        const id = tr ? tr.querySelector('span.font-mono').textContent : 'shp_7f3a91c8d4e24b10';
+        const tracking = tr ? tr.getAttribute('data-tracking') : '9400111899223847109244';
+        openPreview(id, tracking, null, null, null);
+      });
+
+      // 4-Step Create Label Wizard Modal
+      const modal = document.getElementById('create-label-modal');
+      const dialogPanel = document.getElementById('wizard-dialog-panel');
+      const openWizardBtn = document.getElementById('open-wizard-btn');
+      const closeWizardBtn = document.getElementById('close-wizard-btn');
+      const backBtn = document.getElementById('wizard-back-btn');
+      const wizardNextBtn = document.getElementById('wizard-next-btn');
+      const submitBtn = document.getElementById('wizard-submit-btn');
+      const submitSpinner = document.getElementById('wizard-submit-spinner');
+      const submitLabel = document.getElementById('wizard-submit-label');
+      const eyebrow = document.getElementById('wizard-step-eyebrow');
+      const modalTitle = document.getElementById('wizard-modal-title');
+      const errorBanner = document.getElementById('wizard-error-banner');
+      const errorText = document.getElementById('wizard-error-text');
+
+      let currentStep = 1;
+      const stepTitles = {
+        1: { eyebrow: 'Step 1 of 4 — Sender', title: 'Sender address' },
+        2: { eyebrow: 'Step 2 of 4 — Recipient', title: 'Recipient address' },
+        3: { eyebrow: 'Step 3 of 4 — Package', title: 'Package details' },
+        4: { eyebrow: 'Step 4 of 4 — Review', title: 'Review & create' }
+      };
+
+      function setWizardError(msg) {
+        if (msg) {
+          errorText.textContent = msg;
+          errorBanner.classList.remove('hidden');
+        } else {
+          errorBanner.classList.add('hidden');
+        }
+      }
+
+      function updateReviewSummary() {
+        const fromApt = document.getElementById('wiz-from-apt').value.trim();
+        document.getElementById('review-sender-summary').textContent =
+          document.getElementById('wiz-from-name').value.trim() + ' — ' +
+          document.getElementById('wiz-from-street').value.trim() + (fromApt ? ', ' + fromApt : '') + ', ' +
+          document.getElementById('wiz-from-city').value.trim() + ', ' +
+          document.getElementById('wiz-from-state').value.trim().toUpperCase() + ' ' +
+          document.getElementById('wiz-from-zip').value.trim();
+
+        const toApt = document.getElementById('wiz-to-apt').value.trim();
+        document.getElementById('review-recipient-summary').textContent =
+          document.getElementById('wiz-to-name').value.trim() + ' — ' +
+          document.getElementById('wiz-to-street').value.trim() + (toApt ? ', ' + toApt : '') + ', ' +
+          document.getElementById('wiz-to-city').value.trim() + ', ' +
+          document.getElementById('wiz-to-state').value.trim().toUpperCase() + ' ' +
+          document.getElementById('wiz-to-zip').value.trim();
+
+        document.getElementById('review-package-summary').textContent =
+          document.getElementById('wiz-weight').value + ' oz · ' +
+          document.getElementById('wiz-length').value + ' × ' +
+          document.getElementById('wiz-width').value + ' × ' +
+          document.getElementById('wiz-height').value + ' in';
+      }
+
+      function goToStep(step) {
+        currentStep = step;
+        setWizardError(null);
+        eyebrow.textContent = stepTitles[step].eyebrow;
+        modalTitle.textContent = stepTitles[step].title;
+
+        for (let i = 1; i <= 4; i++) {
+          document.getElementById('wizard-step-' + i).classList.toggle('hidden', i !== step);
+          const pill = document.querySelector('[data-step-pill="' + i + '"]');
+          const num = pill.querySelector('span:first-child');
+          const isActive = i === step;
+          const isDone = i < step;
+          pill.classList.toggle('text-primary', isActive);
+          pill.classList.toggle('font-medium', isActive);
+          pill.classList.toggle('text-on-surface', isDone);
+          pill.classList.toggle('text-on-surface-variant', !isActive && !isDone);
+          num.classList.toggle('bg-primary', isActive || isDone);
+          num.classList.toggle('text-on-primary', isActive || isDone);
+          num.classList.toggle('bg-surface-container-high', !isActive && !isDone);
+          num.classList.toggle('text-on-surface-variant', !isActive && !isDone);
+        }
+
+        backBtn.classList.toggle('hidden', step === 1);
+        wizardNextBtn.classList.toggle('hidden', step === 4);
+        submitBtn.classList.toggle('hidden', step !== 4);
+
+        if (step === 4) {
+          updateReviewSummary();
+        }
+      }
+
+      function validateCurrentStep() {
+        const stepEl = document.getElementById('wizard-step-' + currentStep);
+        const requiredInputs = stepEl.querySelectorAll('input[required]');
+        let firstInvalid = null;
+        requiredInputs.forEach(function (input) {
+          const val = input.value.trim();
+          const isNumericInvalid = input.type === 'number' && (!val || parseFloat(val) <= 0);
+          const invalid = !val || isNumericInvalid;
+          input.classList.toggle('border-error', invalid);
+          input.classList.toggle('border-outline-variant', !invalid);
+          if (invalid) {
+            input.setAttribute('aria-invalid', 'true');
+            if (!firstInvalid) firstInvalid = input;
+          } else {
+            input.removeAttribute('aria-invalid');
+          }
+        });
+        if (firstInvalid) {
+          setWizardError('Please complete all required fields in this step before continuing.');
+          firstInvalid.focus();
+          return false;
+        }
+        setWizardError(null);
+        return true;
+      }
+
+      function openModal() {
+        goToStep(1);
+        modal.classList.remove('hidden');
+        document.getElementById('wiz-from-name').focus();
+      }
+
+      function closeModal() {
+        modal.classList.add('hidden');
+        openWizardBtn.focus();
+      }
+
+      openWizardBtn.addEventListener('click', openModal);
+      closeWizardBtn.addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeModal();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = dialogPanel.querySelectorAll('button:not([disabled]):not(.hidden), input:not([disabled]):not(.hidden)');
+          const visible = Array.prototype.filter.call(focusables, function (el) {
+            return el.offsetParent !== null;
+          });
+          if (visible.length === 0) return;
+          const first = visible[0];
+          const last = visible[visible.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+
+      backBtn.addEventListener('click', function () {
+        if (currentStep > 1) goToStep(currentStep - 1);
+      });
+
+      wizardNextBtn.addEventListener('click', function () {
+        if (validateCurrentStep() && currentStep < 4) {
+          goToStep(currentStep + 1);
+        }
+      });
+
+      document.querySelectorAll('[data-jump-step]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          goToStep(parseInt(btn.getAttribute('data-jump-step'), 10));
+        });
+      });
+
+      submitBtn.addEventListener('click', function () {
+        submitBtn.disabled = true;
+        backBtn.disabled = true;
+        submitSpinner.classList.remove('hidden');
+        submitLabel.textContent = 'Creating label...';
+
+        setTimeout(function () {
+          const newId = 'shp_' + Math.random().toString(16).slice(2, 18);
+          const newTracking = '940011189922384710' + Math.floor(1000 + Math.random() * 8999);
+          const fromData = {
+            name: document.getElementById('wiz-from-name').value.trim(),
+            street: document.getElementById('wiz-from-street').value.trim(),
+            apt: document.getElementById('wiz-from-apt').value.trim(),
+            city: document.getElementById('wiz-from-city').value.trim(),
+            state: document.getElementById('wiz-from-state').value.trim().toUpperCase(),
+            zip: document.getElementById('wiz-from-zip').value.trim()
+          };
+          const toData = {
+            name: document.getElementById('wiz-to-name').value.trim(),
+            street: document.getElementById('wiz-to-street').value.trim(),
+            apt: document.getElementById('wiz-to-apt').value.trim(),
+            city: document.getElementById('wiz-to-city').value.trim(),
+            state: document.getElementById('wiz-to-state').value.trim().toUpperCase(),
+            zip: document.getElementById('wiz-to-zip').value.trim()
+          };
+          const weight = document.getElementById('wiz-weight').value.trim();
+
+          const newRow = { id: newId, date: 'Dec 7, 2026, 3:15 PM', isoDate: '2026-12-07', tracking: newTracking };
+          pages[1].unshift(newRow);
+          allRows.unshift(newRow);
+          filterInput.value = '';
+          createdFromInput.value = '';
+          createdToInput.value = '';
+          renderPage(1);
+
+          submitBtn.disabled = false;
+          backBtn.disabled = false;
+          submitSpinner.classList.add('hidden');
+          submitLabel.textContent = 'Create label';
+          modal.classList.add('hidden');
+
+          openPreview(newId, newTracking, fromData, toData, weight);
+        }, 650);
+      });
+    })();
+  </script>
+</body>
+</html>
