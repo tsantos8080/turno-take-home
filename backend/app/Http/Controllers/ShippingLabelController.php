@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\GenerateShippingLabel;
 use App\Models\ShippingLabel;
-use App\Services\EasyPost;
-use App\Services\LabelGenerationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Queue\DatabaseQueue;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use LogicException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Throwable;
 
 class ShippingLabelController extends Controller
 {
@@ -18,12 +18,12 @@ class ShippingLabelController extends Controller
     {
         $labels = ShippingLabel::where('user_id', $request->user()->id)
             ->latest('id')
-            ->simplePaginate(20, ['id', 'easypost_shipment_id', 'created_at']);
+            ->simplePaginate(20, ShippingLabel::HISTORY_FIELDS);
 
         return response()->json($labels)->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(Request $request, EasyPost $easyPost): JsonResponse
+    public function store(Request $request): JsonResponse
     {
         $rules = ['parcel' => ['required', 'array:weight,length,width,height']];
         foreach (['weight', 'length', 'width', 'height'] as $field) {
@@ -43,44 +43,33 @@ class ShippingLabelController extends Controller
 
         $shipment = $request->validate($rules);
 
-        try {
-            $label = $easyPost->buyLabel($shipment);
-        } catch (LabelGenerationException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 502);
+        $connection = (new ShippingLabel)->getConnection();
+        $queue = Queue::connection('database');
+        if (! $queue instanceof DatabaseQueue || $queue->getDatabase() !== $connection) {
+            throw new LogicException('The label queue must use the shipping labels database connection.');
         }
 
-        $filePath = 'labels/'.Str::uuid().'.png';
-        $disk = Storage::disk(config('shipping.label_disk'));
-
-        try {
-            if (! $disk->put($filePath, $label['contents'], 'private')) {
-                throw new \RuntimeException('Could not write private label file.');
-            }
-
-            $storedLabel = ShippingLabel::create([
+        $label = $connection->transaction(function () use ($request, $shipment, $queue): ShippingLabel {
+            $label = ShippingLabel::create([
                 'user_id' => $request->user()->id,
-                'easypost_shipment_id' => $label['shipmentId'],
-                'file_path' => $filePath,
-            ]);
-        } catch (Throwable $exception) {
-            $disk->delete($filePath);
-            logger()->error('Failed to persist issued EasyPost label.', [
-                'shipment_id' => $label['shipmentId'],
-                'exception_type' => $exception::class,
+                'status' => ShippingLabel::PENDING,
+                'shipment_details' => $shipment,
             ]);
 
-            return response()->json([
-                'message' => 'The label was issued but could not be saved. Check the server logs before trying again.',
-            ], 500);
-        }
+            $queue->push((new GenerateShippingLabel($label->id))->beforeCommit());
 
-        return response()->json($storedLabel->only(['id', 'easypost_shipment_id', 'created_at']), 201)
+            return $label;
+        });
+
+        return response()->json($label->only(ShippingLabel::HISTORY_FIELDS), 202)
             ->header('Cache-Control', 'private, no-store');
     }
 
     public function show(Request $request, int $id): StreamedResponse
     {
-        $label = ShippingLabel::where('user_id', $request->user()->id)->findOrFail($id);
+        $label = ShippingLabel::where('user_id', $request->user()->id)
+            ->where('status', ShippingLabel::READY)
+            ->findOrFail($id);
         $disk = Storage::disk(config('shipping.label_disk'));
 
         abort_unless($disk->exists($label->file_path), 404);

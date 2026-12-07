@@ -7,10 +7,7 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Shipping labels" })).toBeVisible();
 }
 
-test("creates and reopens a label only for its owner", async ({ page, browser, baseURL }) => {
-  await page.goto("/");
-  await signIn(page, "reviewer.one@example.com");
-
+async function fillShipment(page: Page) {
   const sender = page.getByRole("group", { name: "From", exact: true });
   await sender.getByLabel("Full name").fill("Test Sender");
   await sender.getByLabel("Street address").fill("417 Montgomery St");
@@ -30,19 +27,56 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
   await page.getByLabel("Width (in)").fill("6");
   await page.getByLabel("Height (in)").fill("2");
 
+}
+
+test("creates and reopens a label only for its owner", async ({ page, browser, baseURL, request }) => {
+  await page.goto("/");
+  await signIn(page, "reviewer.one@example.com");
+
+  await fillShipment(page);
+
   const issuing = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/labels" && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Generate test label" }).click();
   const issued = await issuing;
-  expect(issued.status()).toBe(201);
-  const { id } = await issued.json();
+  expect(issued.status()).toBe(202);
+  const acceptedHistory = await page.request.get(new URL("/api/labels", issued.url()).href);
+  const { data: [{ id }] } = await acceptedHistory.json();
   const labelUrl = new URL(`/api/labels/${id}`, issued.url()).href;
 
+  const history = page.getByRole("region", { name: "Label history" });
+  const checkStatus = history.getByRole("button", { name: "Check status" });
+  await expect(history.getByText("Pending", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open label" })).toHaveCount(0);
+
+  const historyRequests: string[] = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/api/labels" && req.method() === "GET") historyRequests.push(req.url());
+  });
+  await page.waitForTimeout(2_200);
+  expect(historyRequests).toHaveLength(0);
+
+  await checkStatus.click();
+  await expect(history.getByRole("button", { name: "Checking…" })).toBeDisabled();
+  await expect(checkStatus).toBeEnabled({ timeout: 15_000 });
+  await expect(history.getByText("Pending", { exact: true })).toBeVisible();
+
+  const firstCheck = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/labels" && response.request().method() === "GET",
+  );
+  await checkStatus.click();
+  expect((await firstCheck).status()).toBe(200);
+
+  const workerStarted = await request.post(new URL("/__e2e/start-worker", issued.url()).href);
+  expect(workerStarted.status()).toBe(204);
+  await expect(history.getByText("Ready", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await history.getByRole("button", { name: "Open label" }).click();
   const preview = page.getByRole("img", { name: `USPS shipping label ${id}` });
   await expect(preview).toBeVisible();
   await expect(preview).toHaveJSProperty("complete", true);
   await expect(preview).toHaveJSProperty("naturalWidth", 1);
+  await expect(page.getByRole("button", { name: "Print label" })).toBeEnabled();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -61,5 +95,54 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
     expect(directAccess?.status()).toBe(404);
   } finally {
     await secondAccount.close();
+  }
+});
+
+test("a lost submission response prompts a history refresh without another POST", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page, "reviewer.two@example.com");
+  await fillShipment(page);
+
+  let submissions = 0;
+  let acceptedStatus = 0;
+  await page.route("**/api/labels", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+
+    submissions++;
+    acceptedStatus = (await route.fetch()).status();
+    await route.abort();
+  });
+
+  await page.getByRole("button", { name: "Generate test label" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Reload the page and check your history" })).toBeVisible();
+  expect(acceptedStatus).toBe(202);
+  expect(submissions).toBe(1);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Label history" }).getByText("Pending", { exact: true })).toBeVisible();
+  expect(submissions).toBe(1);
+
+  let releaseCheck!: () => void;
+  const delayedResponse = new Promise<void>((resolve) => { releaseCheck = resolve; });
+  await page.route("**/api/labels?page=1", async (route) => {
+    await delayedResponse;
+    await route.continue().catch(() => {});
+  });
+
+  const statusRequest = page.waitForRequest("**/api/labels?page=1");
+  await page.getByRole("button", { name: "Check status" }).click();
+  await statusRequest;
+  try {
+    const canceled = page.waitForEvent("requestfailed", {
+      predicate: (req) => new URL(req.url()).pathname === "/api/labels",
+    });
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await canceled;
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Label history" })).toHaveCount(0);
+  } finally {
+    releaseCheck();
   }
 });

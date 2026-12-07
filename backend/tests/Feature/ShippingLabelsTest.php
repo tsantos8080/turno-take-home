@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\GenerateShippingLabel;
 use App\Models\ShippingLabel;
 use App\Models\User;
+use App\Services\EasyPost;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -145,9 +147,26 @@ class ShippingLabelsTest extends TestCase
 
         $owner = User::factory()->create();
         $id = $this->actingAs($owner)->postJson('/api/labels', $this->shipment())
-            ->assertCreated()
-            ->assertJsonPath('easypost_shipment_id', 'shp_test')
+            ->assertAccepted()
+            ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('easypost_shipment_id', null)
             ->json('id');
+
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('jobs', 1);
+        $payload = DB::table('jobs')->value('payload');
+        $this->assertStringNotContainsString('417 Montgomery St', $payload);
+        $this->assertStringNotContainsString('417 Montgomery St', DB::table('shipping_labels')->value('shipment_details'));
+        $this->getJson('/api/labels')->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonMissingPath('data.0.shipment_details');
+        $this->get("/api/labels/{$id}")->assertNotFound();
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson('/api/labels')->assertJsonPath('data', []);
+        $this->get("/api/labels/{$id}")->assertNotFound();
+
+        $this->actingAs($owner);
+        $this->runLabelWorker();
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/buy')
             && $request['rate']['id'] === 'rate_3');
@@ -156,6 +175,13 @@ class ShippingLabelsTest extends TestCase
 
         $label = ShippingLabel::findOrFail($id);
         $this->assertSame($owner->id, $label->user_id);
+        $this->assertSame('ready', $label->status);
+        $this->assertSame('shp_test', $label->easypost_shipment_id);
+        $this->assertNull($label->shipment_details);
+        $this->assertDatabaseCount('jobs', 0);
+        (new GenerateShippingLabel($id))->handle(app(EasyPost::class));
+        (new GenerateShippingLabel($id))->failed(null);
+        $this->assertSame('ready', $label->fresh()->status);
         Storage::disk('local')->assertExists($label->file_path);
         $this->assertSame($image, Storage::disk('local')->get($label->file_path));
         $this->getJson('/api/labels')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
@@ -167,19 +193,34 @@ class ShippingLabelsTest extends TestCase
         Http::assertSentCount(3);
     }
 
-    public function test_no_usps_rate_creates_no_history_entry(): void
+    public function test_enqueue_failure_rolls_back_pending_request(): void
+    {
+        DB::statement("CREATE TEMP TRIGGER reject_label_job BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT, 'fixture enqueue failure'); END");
+        try {
+            $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+                ->assertServerError();
+            $this->assertDatabaseCount('shipping_labels', 0);
+            $this->assertDatabaseCount('jobs', 0);
+        } finally {
+            DB::statement('DROP TRIGGER reject_label_job');
+        }
+    }
+
+    public function test_no_usps_rate_keeps_the_failed_request_and_shipment_reference(): void
     {
         Http::fake([
             'https://api.easypost.com/v2/shipments' => Http::response([
-                'id' => 'shp_test', 'mode' => 'test', 'rates' => [],
+                'id' => 'shp_test', 'mode' => 'test', 'rates' => [null, 'invalid rate'],
             ]),
         ]);
 
-        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
-            ->assertStatus(502)
-            ->assertJsonPath('message', 'EasyPost returned no USPS rate. Check the addresses and parcel measurements.');
+        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())->assertAccepted();
+        $this->runLabelWorker();
 
-        $this->assertDatabaseCount('shipping_labels', 0);
+        $this->getJson('/api/labels')
+            ->assertJsonPath('data.0.status', 'failed')
+            ->assertJsonPath('data.0.easypost_shipment_id', 'shp_test')
+            ->assertJsonPath('data.0.error_message', 'EasyPost returned no USPS rate. Check the addresses and parcel measurements.');
         Http::assertSentCount(1);
     }
 
@@ -192,65 +233,154 @@ class ShippingLabelsTest extends TestCase
             ]),
         ]);
 
-        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
-            ->assertStatus(502)
-            ->assertJsonPath('message', 'EasyPost did not return a test shipment. Use a test key.');
+        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())->assertAccepted();
+        $this->runLabelWorker();
 
-        Http::assertSentCount(1);
-        $this->assertDatabaseCount('shipping_labels', 0);
-    }
-
-    public function test_malformed_rate_response_creates_no_history_entry(): void
-    {
-        Http::fake([
-            'https://api.easypost.com/v2/shipments' => Http::response([
-                'id' => 'shp_test', 'mode' => 'test', 'rates' => [null, 'invalid rate'],
-            ]),
-        ]);
-
-        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
-            ->assertStatus(502)
-            ->assertJsonPath('message', 'EasyPost returned no USPS rate. Check the addresses and parcel measurements.');
-
-        $this->assertDatabaseCount('shipping_labels', 0);
+        $this->getJson('/api/labels')->assertJsonPath('data.0.status', 'failed')
+            ->assertJsonPath('data.0.error_message', 'EasyPost did not return a test shipment. Use a test key.');
         Http::assertSentCount(1);
     }
 
-    public function test_failed_label_download_leaves_no_file_or_history_entry(): void
+    public function test_failed_download_keeps_failed_request_with_no_printable_file(): void
     {
         $disk = Storage::fake('local');
         $this->fakePurchasedLabel(Http::response('Unavailable', 503));
 
-        $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
-            ->assertStatus(502)
-            ->assertJsonPath('message', 'EasyPost did not return a printable PNG label.');
+        $id = $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())->assertAccepted()->json('id');
+        $this->runLabelWorker();
 
-        $this->assertDatabaseCount('shipping_labels', 0);
+        $this->getJson('/api/labels')
+            ->assertJsonPath('data.0.status', 'failed')
+            ->assertJsonPath('data.0.easypost_shipment_id', 'shp_test');
+        $this->get("/api/labels/{$id}")->assertNotFound();
+        $this->actingAs(User::factory()->create())->getJson('/api/labels')->assertJsonPath('data', []);
         $this->assertSame([], $disk->allFiles('labels'));
         Http::assertSentCount(3);
     }
 
-    public function test_failed_database_write_removes_new_file_and_preserves_existing_label(): void
+    public function test_failed_database_write_removes_the_new_file(): void
     {
-        $owner = User::factory()->create();
         $disk = Storage::fake('local');
-        $disk->put('labels/existing.png', 'existing label');
-        $existing = ShippingLabel::create([
-            'user_id' => $owner->id,
-            'easypost_shipment_id' => 'shp_test',
-            'file_path' => 'labels/existing.png',
+        $this->fakePurchasedLabel(Http::response("\x89PNG\r\n\x1a\nfixture"));
+
+        DB::statement("CREATE TEMP TRIGGER reject_ready_label BEFORE UPDATE ON shipping_labels WHEN NEW.status = 'ready' BEGIN SELECT RAISE(ABORT, 'fixture persistence failure'); END");
+        try {
+            $id = $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())->assertAccepted()->json('id');
+            $this->runLabelWorker();
+            $this->get("/api/labels/{$id}")->assertNotFound();
+            $this->getJson('/api/labels')->assertJsonPath('data.0.status', 'failed')
+                ->assertJsonPath('data.0.easypost_shipment_id', 'shp_test');
+            $this->assertSame([], $disk->allFiles('labels'));
+        } finally {
+            DB::statement('DROP TRIGGER reject_ready_label');
+        }
+    }
+
+    public function test_purchase_timeout_does_not_allow_another_buy(): void
+    {
+        Http::fake([
+            'https://api.easypost.com/v2/shipments' => Http::response([
+                'id' => 'shp_test', 'mode' => 'test',
+                'rates' => [['carrier' => 'USPS', 'id' => 'rate_test', 'rate' => '5.00']],
+            ]),
+            'https://api.easypost.com/v2/shipments/shp_test/buy' => Http::failedConnection(),
         ]);
-        $this->fakePurchasedLabel(Http::response("\x89PNG\r\n\x1a\nnew label"));
 
-        $this->actingAs($owner)->postJson('/api/labels', $this->shipment())
-            ->assertServerError()
-            ->assertJsonPath('message', 'The label was issued but could not be saved. Check the server logs before trying again.');
+        $id = $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())->assertAccepted()->json('id');
+        $this->runLabelWorker();
+        (new GenerateShippingLabel($id))->handle(app(EasyPost::class));
 
-        $this->assertDatabaseCount('shipping_labels', 1);
-        $this->assertModelExists($existing);
-        $this->assertSame(['labels/existing.png'], $disk->allFiles('labels'));
-        $this->assertSame('existing label', $disk->get('labels/existing.png'));
-        Http::assertSentCount(3);
+        $this->getJson('/api/labels')->assertJsonPath('data.0.status', 'failed')
+            ->assertJsonPath('data.0.easypost_shipment_id', 'shp_test');
+        $this->assertNotNull(ShippingLabel::findOrFail($id)->purchase_attempted_at);
+        Http::assertSentCount(2);
+    }
+
+    public function test_abandoned_job_is_marked_failed_when_redelivered_after_its_attempt_limit(): void
+    {
+        Http::fake();
+        $id = $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+            ->assertAccepted()->json('id');
+
+        ShippingLabel::whereKey($id)->update([
+            'easypost_shipment_id' => 'shp_test',
+            'purchase_attempted_at' => now()->subMinutes(3),
+        ]);
+        DB::table('jobs')->update(['attempts' => 1, 'reserved_at' => now()->subMinutes(3)->timestamp]);
+
+        $this->runLabelWorker();
+
+        $this->getJson('/api/labels')->assertJsonPath('data.0.status', 'failed')
+            ->assertJsonPath('data.0.easypost_shipment_id', 'shp_test');
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('jobs', 0);
+    }
+
+    public function test_overlapping_workers_only_buy_the_shipment_claimed_first(): void
+    {
+        Storage::fake('local');
+        $id = $this->actingAs(User::factory()->create())->postJson('/api/labels', $this->shipment())
+            ->assertAccepted()->json('id');
+        $preparations = 0;
+        $purchases = 0;
+        $url = 'https://easypost-files.s3.us-west-2.amazonaws.com/label.png';
+
+        Http::fake(function (Request $request) use ($id, $url, &$preparations, &$purchases) {
+            if (str_ends_with($request->url(), '/shipments')) {
+                $shipmentNumber = ++$preparations;
+
+                if ($shipmentNumber === 1) {
+                    (new GenerateShippingLabel($id))->handle(app(EasyPost::class));
+                }
+
+                return Http::response([
+                    'id' => "shp_fixture{$shipmentNumber}", 'mode' => 'test',
+                    'rates' => [['carrier' => 'USPS', 'id' => 'rate_test', 'rate' => '5.00']],
+                ]);
+            }
+
+            if (str_ends_with($request->url(), '/buy')) {
+                $purchases++;
+                $this->assertStringContainsString('shp_fixture2', $request->url());
+
+                return Http::response(['postage_label' => ['label_url' => $url]]);
+            }
+
+            return Http::response("\x89PNG\r\n\x1a\nfixture");
+        });
+
+        $this->runLabelWorker();
+
+        $this->assertSame(2, $preparations);
+        $this->assertSame(1, $purchases);
+        $this->getJson('/api/labels')->assertJsonPath('data.0.status', 'ready')
+            ->assertJsonPath('data.0.easypost_shipment_id', 'shp_fixture2');
+    }
+
+    public function test_migration_preserves_a_preexisting_printable_label(): void
+    {
+        $migration = require database_path('migrations/2026_12_07_000001_add_issuance_status_to_shipping_labels_table.php');
+        $migration->down();
+
+        $owner = User::factory()->create();
+        $id = DB::table('shipping_labels')->insertGetId([
+            'user_id' => $owner->id,
+            'easypost_shipment_id' => 'shp_existing',
+            'file_path' => 'labels/existing.png',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration->up();
+
+        Storage::fake('local')->put('labels/existing.png', 'fixture');
+        $this->actingAs($owner)->getJson('/api/labels')->assertJsonPath('data.0.status', 'ready');
+        $this->get("/api/labels/{$id}")->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
+    private function runLabelWorker(): void
+    {
+        $this->artisan('queue:work', ['connection' => 'database', '--once' => true])->assertSuccessful();
     }
 
     private function fakePurchasedLabel(PromiseInterface $download): void
