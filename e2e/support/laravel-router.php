@@ -49,7 +49,7 @@ if (PHP_SAPI === 'cli') {
 $request = Request::capture();
 if ($request->isMethod('POST') && $request->is('__e2e/start-worker')) {
     $signal = getenv('E2E_WORKER_SIGNAL');
-    http_response_code($signal && touch($signal) ? 204 : 500);
+    http_response_code($signal && file_put_contents($signal, '') !== false ? 204 : 500);
     exit;
 }
 
