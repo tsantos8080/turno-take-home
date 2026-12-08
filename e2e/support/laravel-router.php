@@ -12,6 +12,14 @@ $backend = __DIR__.'/../../backend';
 require $backend.'/vendor/autoload.php';
 $app = require $backend.'/bootstrap/app.php';
 
+$storagePath = getenv('LARAVEL_STORAGE_PATH');
+if ($storagePath === false || $storagePath === '') {
+    throw new RuntimeException('The isolated browser test requires a storage path.');
+}
+
+// The CLI worker and HTTP server can expose environment variables differently.
+$app->useStoragePath($storagePath);
+
 $app->booted(static function (): void {
     $labelUrl = 'https://easypost-files.s3.us-west-2.amazonaws.com/e2e-label.png';
     $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAkwAAAAASUVORK5CYII=');
