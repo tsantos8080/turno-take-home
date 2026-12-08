@@ -10,24 +10,11 @@ use Illuminate\Support\Facades\Http;
 class EasyPost
 {
     /**
-     * @return array{shipmentId: string, contents: string}
+     * @return array{shipmentId: string, rateId: string|null}
      */
-    public function buyLabel(array $shipment): array
+    public function prepareShipment(array $shipment): array
     {
-        $key = config('shipping.easypost_key');
-
-        if (blank($key)) {
-            throw new LabelGenerationException('Configure an EasyPost test key on the server to generate labels.');
-        }
-
-        $client = Http::baseUrl('https://api.easypost.com/v2')
-            ->withBasicAuth($key, '')
-            ->acceptJson()
-            ->withoutRedirecting()
-            ->connectTimeout(5)
-            ->timeout(20);
-
-        $created = $this->post($client, 'shipments', ['shipment' => $shipment]);
+        $created = $this->post($this->client(), 'shipments', ['shipment' => $shipment]);
 
         if (($created['mode'] ?? null) !== 'test') {
             throw new LabelGenerationException('EasyPost did not return a test shipment. Use a test key.');
@@ -41,15 +28,17 @@ class EasyPost
         $rate = collect($created['rates'] ?? [])
             ->filter(fn (mixed $rate) => is_array($rate)
                 && ($rate['carrier'] ?? null) === 'USPS'
-                && is_numeric($rate['rate'] ?? null) && filled($rate['id'] ?? null))
+                && is_numeric($rate['rate'] ?? null)
+                && is_string($rate['id'] ?? null) && filled($rate['id']))
             ->sortBy(fn (array $rate) => (float) $rate['rate'])
             ->first();
 
-        if ($rate === null) {
-            throw new LabelGenerationException('EasyPost returned no USPS rate. Check the addresses and parcel measurements.');
-        }
+        return ['shipmentId' => $shipmentId, 'rateId' => $rate['id'] ?? null];
+    }
 
-        $bought = $this->post($client, "shipments/{$shipmentId}/buy", ['rate' => ['id' => $rate['id']]]);
+    public function buyLabel(string $shipmentId, string $rateId): string
+    {
+        $bought = $this->post($this->client(), "shipments/{$shipmentId}/buy", ['rate' => ['id' => $rateId]]);
         $url = data_get($bought, 'postage_label.label_url', '');
         $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
 
@@ -65,7 +54,23 @@ class EasyPost
             throw new LabelGenerationException('EasyPost did not return a printable PNG label.');
         }
 
-        return ['shipmentId' => $shipmentId, 'contents' => $file->body()];
+        return $file->body();
+    }
+
+    private function client(): PendingRequest
+    {
+        $key = config('shipping.easypost_key');
+
+        if (blank($key)) {
+            throw new LabelGenerationException('Configure an EasyPost test key on the server to generate labels.');
+        }
+
+        return Http::baseUrl('https://api.easypost.com/v2')
+            ->withBasicAuth($key, '')
+            ->acceptJson()
+            ->withoutRedirecting()
+            ->connectTimeout(5)
+            ->timeout(20);
     }
 
     private function post(PendingRequest $client, string $path, array $body): array

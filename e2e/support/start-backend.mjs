@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const directory = mkdtempSync(join(tmpdir(), "turno-label-e2e-"));
 const database = join(directory, "database.sqlite");
+const workerSignal = "start-worker";
 const storage = join(directory, "storage");
 const backend = fileURLToPath(new URL("../../backend/", import.meta.url));
 const router = fileURLToPath(new URL("./laravel-router.php", import.meta.url));
@@ -29,6 +30,7 @@ const env = {
   DEMO_ACCOUNT_PASSWORD: "local-test-fixture",
   EASYPOST_API_KEY: "local-test-fixture",
   E2E_ISOLATED: "1",
+  E2E_WORKER_SIGNAL: join(directory, workerSignal),
 };
 
 try {
@@ -38,7 +40,25 @@ try {
     cwd: backend, env, stdio: "inherit",
   });
 
-  const server = spawn("php", ["-S", "127.0.0.1:18000", "-t", "public", router], {
+  let worker;
+  let workerExit;
+  const watcher = watch(directory, (_event, filename) => {
+    if (filename !== workerSignal || worker) return;
+
+    worker = spawn("php", [router, "queue:work", "database", "--once", "--no-interaction"], {
+      cwd: backend, env, stdio: "inherit",
+    });
+    workerExit = new Promise((resolve) => {
+      worker.once("exit", resolve);
+      worker.once("error", (error) => {
+        console.error(error.message);
+        resolve();
+      });
+    });
+  });
+
+  const backendPort = new URL(env.APP_URL ?? "http://localhost:18000").port;
+  const server = spawn("php", ["-S", `127.0.0.1:${backendPort}`, "-t", "public", router], {
     cwd: backend, env, stdio: ["ignore", "inherit", "pipe"],
   });
   const serverNoise = /^\[[^\]]+\] (?:PHP \S+ Development Server .+ started|127\.0\.0\.1:\d+ (?:Accepted|Closing))$/;
@@ -49,11 +69,17 @@ try {
   });
   process.once("SIGTERM", () => server.kill("SIGTERM"));
   process.once("SIGINT", () => server.kill("SIGINT"));
-  const code = await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.once("exit", resolve);
-  });
-  process.exitCode = code ?? 0;
+  try {
+    const code = await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.once("exit", resolve);
+    });
+    process.exitCode = code ?? 0;
+  } finally {
+    watcher.close();
+    worker?.kill("SIGTERM");
+    await workerExit;
+  }
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

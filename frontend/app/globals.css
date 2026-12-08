@@ -50,6 +50,8 @@ input { width: 100%; min-width: 0; color: var(--ink); border: 1px solid #adbeb1;
 .history { margin: 0; padding: 0; list-style: none; }
 .history li { border-top: 1px solid var(--line); padding: 12px 0; }
 .history li code { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
+.label-status { margin-left: 10px; font-weight: 650; }
+.label-error { margin: 6px 0 0; color: #803121; }
 .history li button { flex-shrink: 0; }
 .history-pagination { margin-top: 12px; flex-wrap: wrap; }
 .history-pagination button:disabled { cursor: default; }

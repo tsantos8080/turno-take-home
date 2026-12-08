@@ -4,10 +4,20 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Account = { name: string; email: string };
-type Label = { id: number; easypost_shipment_id: string; created_at: string };
+type Label = {
+  id: number;
+  easypost_shipment_id: string | null;
+  created_at: string;
+  status: "pending" | "ready" | "failed";
+  error_message: string | null;
+};
+const labelStatus = { pending: "Pending", ready: "Ready", failed: "Failed" };
+const statusCheckWindow = 10_000;
+const statusCheckInterval = 2_000;
 type LabelPage = {
   data: Label[];
   current_page: number;
+  current_page_url: string;
   prev_page_url: string | null;
   next_page_url: string | null;
 };
@@ -34,9 +44,9 @@ async function request(path: string, options: RequestInit = {}) {
   return response;
 }
 
-async function fetchHistory(pageUrl?: string): Promise<LabelPage> {
+async function fetchHistory(pageUrl?: string, signal?: AbortSignal): Promise<LabelPage> {
   const query = pageUrl ? new URL(pageUrl).search : "";
-  return (await request(`labels${query}`)).json();
+  return (await request(`labels${query}`, { signal })).json();
 }
 
 async function post(path: string, body?: object) {
@@ -104,6 +114,8 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const previewSection = useRef<HTMLElement>(null);
+  const statusCheck = useRef<AbortController | null>(null);
+  const [checkingId, setCheckingId] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -124,7 +136,10 @@ export default function Home() {
     }
 
     void restore();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      statusCheck.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -150,8 +165,45 @@ export default function Home() {
     setPreview({ id, url: URL.createObjectURL(file) });
   }
 
+  function cancelStatusCheck() {
+    statusCheck.current?.abort();
+    statusCheck.current = null;
+    setCheckingId(null);
+  }
+
   function navigateHistory(pageUrl: string | null) {
-    if (pageUrl) void run(async () => setHistory(await fetchHistory(pageUrl)));
+    if (!pageUrl) return;
+    cancelStatusCheck();
+    void run(async () => setHistory(await fetchHistory(pageUrl)));
+  }
+
+  async function checkLabelStatus(labelId: number, pageUrl: string) {
+    if (statusCheck.current) return;
+
+    const controller = new AbortController();
+    statusCheck.current = controller;
+    setCheckingId(labelId);
+    setError("");
+    const deadline = window.setTimeout(() => controller.abort(), statusCheckWindow);
+
+    try {
+      while (!controller.signal.aborted) {
+        const updated = await fetchHistory(pageUrl, controller.signal);
+        if (controller.signal.aborted) break;
+
+        setHistory(updated);
+        if (updated.data.find((label) => label.id === labelId)?.status !== "pending") break;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, statusCheckInterval));
+      }
+    } catch {
+      if (!controller.signal.aborted) setError("Could not check label status. Try again.");
+    } finally {
+      window.clearTimeout(deadline);
+      if (statusCheck.current === controller) {
+        statusCheck.current = null;
+        setCheckingId(null);
+      }
+    }
   }
 
   function login(event: FormEvent<HTMLFormElement>) {
@@ -164,6 +216,7 @@ export default function Home() {
   }
 
   function logout() {
+    cancelStatusCheck();
     void run(async () => {
       await post("logout");
       setAccount(null);
@@ -175,20 +228,23 @@ export default function Home() {
   function createLabel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    cancelStatusCheck();
     void run(async () => {
-      const label: Label = await (await post("labels", {
-        from_address: getAddress(data, "from"),
-        to_address: getAddress(data, "to"),
-        parcel: Object.fromEntries(measurements.map(([field]) => [field, Number(data.get(field))])),
-      })).json();
       try {
-        await openLabel(label.id);
-      } finally {
-        try {
-          setHistory(await fetchHistory());
-        } catch {
-          throw new Error("The label was created, but history could not be refreshed. Reload the page to update history.");
-        }
+        await post("labels", {
+          from_address: getAddress(data, "from"),
+          to_address: getAddress(data, "to"),
+          parcel: Object.fromEntries(measurements.map(([field]) => [field, Number(data.get(field))])),
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.status < 500) throw err;
+        throw new Error("Couldn't confirm the request. Reload the page and check your history before submitting again.");
+      }
+
+      try {
+        setHistory(await fetchHistory());
+      } catch {
+        throw new Error("The request was accepted. Reload the page to see it in your history.");
       }
     });
   }
@@ -242,8 +298,20 @@ export default function Home() {
                 <ul className="history">
                   {history.data.map((label) => (
                     <li key={label.id}>
-                      <div><time dateTime={label.created_at}>{dateTime(label.created_at)}</time><code>{label.easypost_shipment_id}</code></div>
-                      <button className="text-button" disabled={busy} onClick={() => void run(() => openLabel(label.id))}>Open label</button>
+                      <div>
+                        <time dateTime={label.created_at}>{dateTime(label.created_at)}</time>
+                        <span className="label-status" aria-live="polite">{labelStatus[label.status]}</span>
+                        {label.easypost_shipment_id && <code>{label.easypost_shipment_id}</code>}
+                        {label.error_message && <p className="label-error">{label.error_message}</p>}
+                      </div>
+                      {label.status === "pending" && (
+                        <button className="text-button" disabled={busy || checkingId !== null} onClick={() => void checkLabelStatus(label.id, history.current_page_url)}>
+                          {checkingId === label.id ? "Checking…" : "Check status"}
+                        </button>
+                      )}
+                      {label.status === "ready" && (
+                        <button className="text-button" disabled={busy} onClick={() => void run(() => openLabel(label.id))}>Open label</button>
+                      )}
                     </li>
                   ))}
                 </ul>
