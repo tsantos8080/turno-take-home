@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { LabelCreation, type LabelInput } from "./label-creation";
 import { LabelPreview } from "./label-preview";
+import { SignIn } from "./sign-in";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Account = { name: string; email: string };
@@ -219,6 +220,9 @@ export default function Home() {
     void run(() => loadHistory());
   }
 
+  if (loading) return <main className="workspace" role="status">Loading workspace…</main>;
+  if (!account) return <SignIn busy={busy} error={error} onSubmit={login} />;
+
   return (
     <>
       <header className="topbar">
@@ -228,114 +232,99 @@ export default function Home() {
             <span>USPS Label Desk</span>
             <span className="test-mode">Test mode</span>
           </div>
-          {account && (
-            <nav className="account" aria-label="Account">
-              <span>{account.email}</span>
-              <button className="text-button" disabled={busy} onClick={logout}><Icon name="logout" />Sign out</button>
-            </nav>
-          )}
+          <nav className="account" aria-label="Account">
+            <span>{account.email}</span>
+            <button className="text-button" disabled={busy} onClick={logout}><Icon name="logout" />Sign out</button>
+          </nav>
         </div>
       </header>
-      <main className={account ? "workspace" : "login-layout"}>
+      <main className="workspace">
         {error && <p className="error" role="alert">{error}</p>}
-        {loading ? <p role="status">Loading workspace…</p> : account ? (
-          <>
-            <div className="intro">
-              <div>
-                <h1>Shipping labels</h1>
-                <p>Create, manage, and print your USPS shipping labels.</p>
-              </div>
-              <LabelCreation disabled={busy} onCreate={createLabel} onCreated={refreshAfterCreation} />
+        <div className="intro">
+          <div>
+            <h1>Shipping labels</h1>
+            <p>Create, manage, and print your USPS shipping labels.</p>
+          </div>
+          <LabelCreation disabled={busy} onCreate={createLabel} onCreated={refreshAfterCreation} />
+        </div>
+        <section className="panel history-panel" aria-labelledby="history-heading">
+          <header className="history-header">
+            <div>
+              <h2 id="history-heading">Label history</h2>
+              <p>Previously generated domestic USPS test labels.</p>
             </div>
-            <section className="panel history-panel" aria-labelledby="history-heading">
-              <header className="history-header">
-                <div>
-                  <h2 id="history-heading">Label history</h2>
-                  <p>Previously generated domestic USPS test labels.</p>
-                </div>
-                <span id="filters-status">Filters coming soon</span>
-              </header>
-              <fieldset className="history-filters" aria-label="Filters" aria-describedby="filters-status" disabled>
-                <label>
-                  Tracking number
-                  <span className="search-field"><Icon name="search" /><input type="search" placeholder="Search by tracking number" /></span>
-                </label>
-                <label>Created from<input type="date" /></label>
-                <label>Created to<input type="date" /></label>
-              </fieldset>
-              {historyError ? (
-                <div className="history-message">
-                  <span className="history-message-icon failure"><Icon name="alert" /></span>
-                  <p className="history-message-title" role="alert">Unable to load label history</p>
-                  <p>The server returned an error while fetching your labels. Please try again.</p>
-                  <button className="text-button" disabled={busy} onClick={() => void run(() => loadHistory(retryHistoryPage.current))}>Retry</button>
-                </div>
-              ) : historyLoading || !history ? (
-                <div className="history-message" role="status">Loading label history…</div>
-              ) : history.data.length === 0 ? (
-                <div className="history-message">
-                  <span className="history-message-icon"><Icon name="package" /></span>
-                  <p>Your generated labels will appear here.</p>
-                </div>
-              ) : (
-                <div className="history-table-scroll">
-                  <table className="history-table">
-                    <thead>
-                      <tr><th scope="col">EasyPost shipment ID</th><th scope="col">Created at</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
-                    </thead>
-                    <tbody>
-                      {history.data.map((label) => (
-                        <tr key={label.id}>
-                          <td>{label.easypost_shipment_id ? <code>{label.easypost_shipment_id}</code> : <span aria-label="Shipment ID unavailable">—</span>}</td>
-                          <td><time dateTime={label.created_at}>{dateTime(label.created_at)}</time></td>
-                          <td>
-                            <span className={`label-status label-status-${label.status}`} aria-live="polite">{labelStatus[label.status]}</span>
-                            {label.error_message && <p className="label-error">{label.error_message}</p>}
-                          </td>
-                          <td>
-                            {label.status === "pending" && (
-                              <button
-                                className="text-button"
-                                disabled={busy || checkingId !== null}
-                                onClick={() => void checkLabelStatus(label.id, history.current_page_url)}
-                              >
-                                {checkingId === label.id ? "Checking…" : "Check status"}
-                              </button>
-                            )}
-                            {label.status === "ready" && (
-                              <button className="text-button" disabled={busy} onClick={(event) => {
-                                previewTrigger.current = event.currentTarget;
-                                void run(() => openLabel(label.id));
-                              }}>Open label</button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              <nav className="history-pagination" aria-label="Label history pagination">
-                <button className="text-button" disabled={busy || historyError || !history?.prev_page_url} onClick={() => navigateHistory(history?.prev_page_url ?? null)}>
-                  <Icon name="previous" />Previous
-                </button>
-                <span aria-live="polite">Page {history?.current_page ?? 1}</span>
-                <button className="text-button" disabled={busy || historyError || !history?.next_page_url} onClick={() => navigateHistory(history?.next_page_url ?? null)}>
-                  Next<Icon name="next" />
-                </button>
-              </nav>
-            </section>
-          </>
-        ) : (
-          <section className="panel">
-            <h1>Sign in</h1>
-            <form className="login-form" onSubmit={login}>
-              <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-              <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-              <button className="primary" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-            </form>
-          </section>
-        )}
+            <span id="filters-status">Filters coming soon</span>
+          </header>
+          <fieldset className="history-filters" aria-label="Filters" aria-describedby="filters-status" disabled>
+            <label>
+              Tracking number
+              <span className="search-field"><Icon name="search" /><input type="search" placeholder="Search by tracking number" /></span>
+            </label>
+            <label>Created from<input type="date" /></label>
+            <label>Created to<input type="date" /></label>
+          </fieldset>
+          {historyError ? (
+            <div className="history-message">
+              <span className="history-message-icon failure"><Icon name="alert" /></span>
+              <p className="history-message-title" role="alert">Unable to load label history</p>
+              <p>The server returned an error while fetching your labels. Please try again.</p>
+              <button className="text-button" disabled={busy} onClick={() => void run(() => loadHistory(retryHistoryPage.current))}>Retry</button>
+            </div>
+          ) : historyLoading || !history ? (
+            <div className="history-message" role="status">Loading label history…</div>
+          ) : history.data.length === 0 ? (
+            <div className="history-message">
+              <span className="history-message-icon"><Icon name="package" /></span>
+              <p>Your generated labels will appear here.</p>
+            </div>
+          ) : (
+            <div className="history-table-scroll">
+              <table className="history-table">
+                <thead>
+                  <tr><th scope="col">EasyPost shipment ID</th><th scope="col">Created at</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+                </thead>
+                <tbody>
+                  {history.data.map((label) => (
+                    <tr key={label.id}>
+                      <td>{label.easypost_shipment_id ? <code>{label.easypost_shipment_id}</code> : <span aria-label="Shipment ID unavailable">—</span>}</td>
+                      <td><time dateTime={label.created_at}>{dateTime(label.created_at)}</time></td>
+                      <td>
+                        <span className={`label-status label-status-${label.status}`} aria-live="polite">{labelStatus[label.status]}</span>
+                        {label.error_message && <p className="label-error">{label.error_message}</p>}
+                      </td>
+                      <td>
+                        {label.status === "pending" && (
+                          <button
+                            className="text-button"
+                            disabled={busy || checkingId !== null}
+                            onClick={() => void checkLabelStatus(label.id, history.current_page_url)}
+                          >
+                            {checkingId === label.id ? "Checking…" : "Check status"}
+                          </button>
+                        )}
+                        {label.status === "ready" && (
+                          <button className="text-button" disabled={busy} onClick={(event) => {
+                            previewTrigger.current = event.currentTarget;
+                            void run(() => openLabel(label.id));
+                          }}>Open label</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <nav className="history-pagination" aria-label="Label history pagination">
+            <button className="text-button" disabled={busy || historyError || !history?.prev_page_url} onClick={() => navigateHistory(history?.prev_page_url ?? null)}>
+              <Icon name="previous" />Previous
+            </button>
+            <span aria-live="polite">Page {history?.current_page ?? 1}</span>
+            <button className="text-button" disabled={busy || historyError || !history?.next_page_url} onClick={() => navigateHistory(history?.next_page_url ?? null)}>
+              Next<Icon name="next" />
+            </button>
+          </nav>
+        </section>
       </main>
       {preview && <LabelPreview id={preview.id} url={preview.url} onClose={() => {
         setPreview(null);

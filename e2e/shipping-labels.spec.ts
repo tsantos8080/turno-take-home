@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 async function signIn(page: Page, email: string) {
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("local-test-fixture");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("local-test-fixture");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Shipping labels" })).toBeVisible();
 }
@@ -137,7 +137,7 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
   await page.keyboard.press("Escape");
   await expect(previewDialog).toBeHidden();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   expect((await page.request.get(labelUrl, { headers: { Accept: "application/json" } })).status()).toBe(401);
   await signIn(page, "reviewer.one@example.com");
   const openLabel = page.getByRole("button", { name: "Open label" });
@@ -235,7 +235,7 @@ test("a lost submission response prompts a history refresh without another POST"
     });
     await page.getByRole("button", { name: "Sign out" }).click();
     await canceled;
-    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Label history" })).toHaveCount(0);
   } finally {
     releaseCheck();
