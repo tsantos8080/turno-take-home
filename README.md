@@ -67,7 +67,13 @@ Laravel owns the session and EasyPost calls. It saves the issuance request and q
 
 ## Limitations and next steps
 
-- The app issues test labels. Address fields are checked for U.S. format. Delivery verification with EasyPost is a follow-up.
+- The app issues test labels. Address fields are checked for U.S. format.
 - Requests stay pending while the worker is stopped. If a purchase response is uncertain, check the history and EasyPost shipment reference before submitting again. Moving the app requires both the database and `backend/storage/app/private`.
 - If the session expires while the workspace is open, reload and sign in again.
-- Next, I'd add feedback as users leave invalid fields, wire up the history filters, and send status changes over a private WebSocket.
+
+What I'd do next:
+
+- **Form and browser coverage.** Show field errors when users leave invalid inputs, verify addresses with EasyPost before issuing a label, and wire up the tracking and date filters. Expand Playwright coverage for narrow screens, expired sessions, and network failures during status checks.
+- **Issuance and storage.** Move label files to private S3. Scale queue workers horizontally as demand grows. Add API idempotency to prevent duplicate requests, and limit or pause calls when EasyPost is throttled or unavailable.
+- **Tracking and notifications.** Use provider webhooks to update shipment tracking and send private WebSocket updates to the browser. Show ready labels in a notification bell and expose status-change webhooks to API clients.
+- **Shipping and printing.** Let users compare rates by price and delivery time, find compatible drop-off points, cancel queued requests or request refunds for eligible labels, and print multiple labels in one PDF.
