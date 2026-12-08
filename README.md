@@ -13,7 +13,7 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
 ```
 
-In `backend/.env`, set `DB_PASSWORD` (use alphanumeric characters for the local Compose setup), `DEMO_ACCOUNT_PASSWORD` (at least 12 characters), and `EASYPOST_API_KEY` (test mode).
+In `backend/.env`, set `DB_PASSWORD` (use alphanumeric characters for the local Compose setup) and `EASYPOST_API_KEY` (test mode). The template provides a public `DEMO_ACCOUNT_PASSWORD` for local demos. If you change it, use at least 12 characters.
 
 **Terminal 1 — MySQL and Laravel**
 
