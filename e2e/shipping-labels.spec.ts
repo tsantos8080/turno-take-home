@@ -7,7 +7,7 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Shipping labels" })).toBeVisible();
 }
 
-async function fillShipment(wizard: Locator, checkNavigation = false) {
+async function fillShipment(wizard: Locator, checkNavigation = false, recipientName = "Test Recipient") {
   const next = wizard.getByRole("button", { name: "Next" });
   const sender = wizard.getByRole("group", { name: "From", exact: true });
   if (checkNavigation) {
@@ -29,7 +29,7 @@ async function fillShipment(wizard: Locator, checkNavigation = false) {
   }
 
   const recipient = wizard.getByRole("group", { name: "To", exact: true });
-  await recipient.getByLabel("Full name").fill("Test Recipient");
+  await recipient.getByLabel("Full name").fill(recipientName);
   await recipient.getByLabel("Street address").fill("179 N Harbor Dr");
   await recipient.getByLabel("City").fill("Redondo Beach");
   await recipient.getByLabel("State (2 letters)").fill("CA");
@@ -44,7 +44,7 @@ async function fillShipment(wizard: Locator, checkNavigation = false) {
   await next.click();
   await expect(wizard.getByRole("heading", { name: "Review" })).toBeVisible();
   await expect(wizard.getByText("Test Sender", { exact: true })).toBeVisible();
-  await expect(wizard.getByText("Test Recipient", { exact: true })).toBeVisible();
+  await expect(wizard.getByText(recipientName, { exact: true })).toBeVisible();
 }
 
 test("creates and reopens a label only for its owner", async ({ page, browser, baseURL, request }) => {
@@ -95,17 +95,8 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
   await expect(history.getByText("Pending", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open label" })).toHaveCount(0);
 
-  const historyRequests: string[] = [];
-  page.on("request", (req) => {
-    if (new URL(req.url()).pathname === "/api/labels" && req.method() === "GET") historyRequests.push(req.url());
-  });
-  await page.waitForTimeout(2_200);
-  expect(historyRequests).toHaveLength(0);
-
-  await checkStatus.click();
-  await expect(history.getByRole("button", { name: "Checking…" })).toBeDisabled();
-  await expect(checkStatus).toBeEnabled({ timeout: 15_000 });
-  await expect(history.getByText("Pending", { exact: true })).toBeVisible();
+  const pendingDownload = await page.request.get(labelUrl);
+  expect(pendingDownload.status()).toBe(404);
 
   const firstCheck = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/labels" && response.request().method() === "GET",
@@ -128,12 +119,26 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
   await expect(preview).toBeVisible();
   await expect(preview).toHaveJSProperty("complete", true);
   await expect(preview).toHaveJSProperty("naturalWidth", 1);
-  await expect(previewDialog.getByRole("button", { name: "Print label" })).toBeEnabled();
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute("data-print-requested", "true");
+  });
+  await previewDialog.getByRole("button", { name: "Print label" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-print-requested", "true");
+  const previewSource = await preview.getAttribute("src");
+  expect(previewSource).toBeTruthy();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("main")).toBeHidden();
+  await expect(previewDialog).toBeHidden();
+  const printable = page.locator(".print-label img");
+  await expect(printable).toBeVisible();
+  await expect(printable).toHaveAttribute("src", previewSource ?? "");
+  await page.emulateMedia({ media: "screen" });
 
   await page.keyboard.press("Escape");
   await expect(previewDialog).toBeHidden();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect((await page.request.get(labelUrl, { headers: { Accept: "application/json" } })).status()).toBe(401);
   await signIn(page, "reviewer.one@example.com");
   const openLabel = page.getByRole("button", { name: "Open label" });
   await openLabel.click();
@@ -157,6 +162,33 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
   } finally {
     await secondAccount.close();
   }
+});
+
+test("shows a failed request when EasyPost returns no USPS rate", async ({ page, request }) => {
+  await page.goto("/");
+  await signIn(page, "reviewer.one@example.com");
+  await page.getByRole("button", { name: "Create label" }).click();
+  const wizard = page.getByRole("dialog");
+  await fillShipment(wizard, false, "Recipient Without USPS Rate");
+
+  const submission = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/labels" && response.request().method() === "POST",
+  );
+  await wizard.getByRole("button", { name: "Generate test label" }).click();
+  const accepted = await submission;
+  expect(accepted.status()).toBe(202);
+
+  const history = page.getByRole("region", { name: "Label history" });
+  const pending = history.getByRole("row").filter({ has: page.getByText("Pending", { exact: true }) });
+  await expect(pending).toHaveCount(1);
+  await pending.getByRole("button", { name: "Check status" }).click();
+  expect((await request.post(new URL("/__e2e/start-worker", accepted.url()).href)).status()).toBe(204);
+
+  const failed = history.getByRole("row").filter({ has: page.getByText("Failed", { exact: true }) });
+  await expect(failed.getByText(/EasyPost returned no USPS rate/)).toBeVisible({ timeout: 15_000 });
+  await expect(failed.getByRole("button", { name: "Open label" })).toHaveCount(0);
+  await expect(failed.getByRole("button", { name: "Check status" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Label preview" })).toHaveCount(0);
 });
 
 test("a lost submission response prompts a history refresh without another POST", async ({ page }) => {

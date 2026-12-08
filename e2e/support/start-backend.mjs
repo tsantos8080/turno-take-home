@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -42,19 +42,28 @@ try {
 
   let worker;
   let workerExit;
-  const watcher = watch(directory, (_event, filename) => {
-    if (filename !== workerSignal || worker) return;
+  let shuttingDown = false;
+  function startWorker() {
+    if (shuttingDown || worker || !existsSync(env.E2E_WORKER_SIGNAL)) return;
+    unlinkSync(env.E2E_WORKER_SIGNAL);
 
     worker = spawn("php", [router, "queue:work", "database", "--once", "--no-interaction"], {
       cwd: backend, env, stdio: "inherit",
     });
     workerExit = new Promise((resolve) => {
-      worker.once("exit", resolve);
+      worker.once("exit", () => {
+        worker = undefined;
+        resolve();
+        startWorker();
+      });
       worker.once("error", (error) => {
         console.error(error.message);
         resolve();
       });
     });
+  }
+  const watcher = watch(directory, (_event, filename) => {
+    if (filename === workerSignal) startWorker();
   });
 
   const backendPort = new URL(env.APP_URL ?? "http://localhost:18000").port;
@@ -76,6 +85,7 @@ try {
     });
     process.exitCode = code ?? 0;
   } finally {
+    shuttingDown = true;
     watcher.close();
     worker?.kill("SIGTERM");
     await workerExit;
