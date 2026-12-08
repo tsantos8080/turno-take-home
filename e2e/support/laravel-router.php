@@ -3,7 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
-if (PHP_SAPI !== 'cli-server' || getenv('APP_ENV') !== 'testing' || getenv('E2E_ISOLATED') !== '1') {
+if (! in_array(PHP_SAPI, ['cli', 'cli-server'], true) || getenv('APP_ENV') !== 'testing' || getenv('E2E_ISOLATED') !== '1') {
     http_response_code(404);
     exit;
 }
@@ -11,6 +11,14 @@ if (PHP_SAPI !== 'cli-server' || getenv('APP_ENV') !== 'testing' || getenv('E2E_
 $backend = __DIR__.'/../../backend';
 require $backend.'/vendor/autoload.php';
 $app = require $backend.'/bootstrap/app.php';
+
+$storagePath = getenv('LARAVEL_STORAGE_PATH');
+if ($storagePath === false || $storagePath === '') {
+    throw new RuntimeException('The isolated browser test requires a storage path.');
+}
+
+// The CLI worker and HTTP server can expose environment variables differently.
+$app->useStoragePath($storagePath);
 
 $app->booted(static function (): void {
     $labelUrl = 'https://easypost-files.s3.us-west-2.amazonaws.com/e2e-label.png';
@@ -30,4 +38,15 @@ $app->booted(static function (): void {
     ]);
 });
 
-$app->handleRequest(Request::capture());
+if (PHP_SAPI === 'cli') {
+    exit($app->handleCommand(new Symfony\Component\Console\Input\ArgvInput));
+}
+
+$request = Request::capture();
+if ($request->isMethod('POST') && $request->is('__e2e/start-worker')) {
+    $signal = getenv('E2E_WORKER_SIGNAL');
+    http_response_code($signal && touch($signal) ? 204 : 500);
+    exit;
+}
+
+$app->handleRequest($request);

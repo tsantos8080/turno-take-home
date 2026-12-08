@@ -55,13 +55,12 @@ export type LabelInput = {
 
 type Props = {
   disabled: boolean;
-  onCreate: (input: LabelInput) => Promise<number>;
-  onCreated: (id: number, trigger: HTMLButtonElement | null) => void;
+  onCreate: (input: LabelInput) => Promise<void>;
+  onCreated: () => void;
 };
 
 export function LabelCreation({ disabled, onCreate, onCreated }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(0);
   const [review, setReview] = useState<FormData | null>(null);
@@ -101,13 +100,13 @@ export function LabelCreation({ disabled, onCreate, onCreated }: Props) {
 
     setSubmitting(true);
     try {
-      const id = await onCreate({
+      await onCreate({
         from_address: getAddress(data, "from"),
         to_address: getAddress(data, "to"),
         parcel: Object.fromEntries(measurements.map(([field]) => [field, Number(data.get(field))])),
       });
       dialog.current?.close();
-      onCreated(id, trigger.current);
+      onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The request failed.");
     } finally {
@@ -117,7 +116,7 @@ export function LabelCreation({ disabled, onCreate, onCreated }: Props) {
 
   return (
     <>
-      <button ref={trigger} type="button" className="primary" disabled={disabled} onClick={open}><Icon name="plus" />Create label</button>
+      <button type="button" className="primary" disabled={disabled} onClick={open}><Icon name="plus" />Create label</button>
       <dialog
         ref={dialog}
         className="label-dialog"
