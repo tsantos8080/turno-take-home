@@ -12,7 +12,7 @@ A Turno take-home prototype for creating, printing, and reprinting domestic USPS
 
 ## Quick start
 
-You'll need PHP 8.6 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, Node.js 24, Docker with Compose, and an EasyPost **test** key. PHP CLI needs `pcntl` to enforce the queue worker's job timeout.
+You'll need PHP 8.5 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, Node.js 24, Docker with Compose, and an EasyPost **test** key. PHP CLI needs `pcntl` to enforce the queue worker's job timeout.
 
 From the repository root, copy the environment templates:
 
