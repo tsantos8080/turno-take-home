@@ -30,7 +30,6 @@ button:disabled { cursor: default; }
 .test-mode::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .account { color: var(--muted); font-size: 13px; }
 .workspace { padding-block: 32px 56px; }
-.login-layout { max-width: 430px; margin: 62px auto; padding: 0 20px; }
 h1, h2, p { margin-top: 0; }
 h1 { font-size: clamp(24px, 4vw, 28px); line-height: 1.2; margin-bottom: 4px; letter-spacing: -.5px; font-weight: 650; }
 h2 { font-size: 16px; margin-bottom: 16px; letter-spacing: -.2px; }
@@ -38,7 +37,6 @@ h2 { font-size: 16px; margin-bottom: 16px; letter-spacing: -.2px; }
 .intro p { color: var(--muted); margin-bottom: 0; }
 .intro > .primary { min-height: 40px; padding-inline: 20px; box-shadow: 0 1px 2px #0f172a20; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 24px; margin-bottom: 18px; }
-.login-form { display: grid; gap: 15px; margin-top: 22px; }
 .measurements, .address-fields { display: grid; gap: 14px; }
 .address-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .measurements { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -2,6 +2,8 @@
 
 A Turno take-home prototype for creating, printing, and reprinting domestic USPS test labels. Each user has a private label history. See [CHALLENGE.md](CHALLENGE.md) for the brief.
 
+![USPS Label Desk sign-in screen with the Test mode badge](docs/images/sign-in.png)
+
 ## Quick start
 
 You'll need PHP 8.6 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, Node.js 24, Docker with Compose, and an EasyPost **test** key. PHP CLI needs `pcntl` to enforce the queue worker's job timeout.
@@ -47,6 +49,8 @@ Open [localhost:3000](http://localhost:3000) and sign in as `reviewer.one@exampl
 
 ## Try it
 
+The sign-in screen and shipping workspace both show **Test mode**. EasyPost does not purchase real postage in this mode.
+
 Select **Create label**. Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Harbor Dr, Redondo Beach, CA 90277** as the recipient. Use test names and a package of **8 oz, 8 × 6 × 2 in**. Review the details and generate a test label. In the history, select **Check status** on the pending item. When it is **Ready**, select **Open label**, then **Print label**.
 
 [Watch the asynchronous demo in PR #10](https://github.com/tsantos8080/turno-take-home/pull/10#evidence). It uses simulated EasyPost responses. The [original PDF in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) came from the earlier browser demo, which used MySQL and the supplied EasyPost test credential against the real API.
@@ -57,7 +61,7 @@ GitHub Actions runs Laravel tests, Next.js lint and build, and Playwright on PRs
 
 - Backend: run `php artisan test` in `backend/`.
 - Frontend: run `npm run lint` and `npm run build` in `frontend/`.
-- Browser: with backend and frontend dependencies installed, run `npm ci`, `npx playwright install chromium`, and `npm run test:e2e` in `e2e/`. Playwright starts both apps and uses temporary SQLite storage, a test worker, and simulated EasyPost responses. The three scenarios cover queued issuance and reprinting, a failed request, and recovery when a submission response is lost. They also verify persistence across sign-ins and label ownership.
+- Browser: with backend and frontend dependencies installed, run `npm ci`, `npx playwright install chromium`, and `npm run test:e2e` in `e2e/`. Playwright starts both apps and uses temporary SQLite storage, a test worker, and simulated EasyPost responses. The scenarios cover the responsive sign-in screen, password visibility, rejected credentials, queued issuance and reprinting, a failed request, and recovery when a submission response is lost. They also verify persistence across sign-ins and label ownership.
 
 ## Development approach
 
