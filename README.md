@@ -28,7 +28,14 @@ You need PHP 8.6 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, 
 
    Compose creates the database and application user shown in the template and persists data in a named volume. If port 3306 is busy, set `DB_PORT` in `backend/.env` before starting MySQL.
 
-3. In a second terminal at the repository root, start Next.js.
+3. In a second terminal, start the queue worker that generates labels.
+
+   ```sh
+   cd backend
+   php artisan queue:work database
+   ```
+
+4. In another terminal at the repository root, start Next.js.
 
    ```sh
    cd frontend
@@ -40,7 +47,7 @@ You need PHP 8.6 with OpenSSL, mbstring, PDO MySQL, and PDO SQLite, Composer 2, 
 
 ## Try it
 
-Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Harbor Dr, Redondo Beach, CA 90277** as the recipient. Use test names and a package of **8 oz, 8 × 6 × 2 in**. Select **Generate test label**, then **Print label**. To reprint, sign out, sign back in, and select **Open label** in the history. Sign in with the second account to see its separate history.
+Select **Create label** to open the form. Use **417 Montgomery St, San Francisco, CA 94104** as the sender and **179 N Harbor Dr, Redondo Beach, CA 90277** as the recipient. Use test names and a package of **8 oz, 8 × 6 × 2 in**. Review the details and select **Generate test label**. The request appears as **Pending** in the history. Select **Check status** to look for an update. When the label shows **Ready**, select **Open label**, then **Print label** in the preview dialog. To reprint, select **Open label** in the history. Sign in with the second account to see its separate history.
 
 The [demo in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) shows label generation, reprinting, and a second account being denied access to the same label. It also includes a sample test label.
 
@@ -48,25 +55,29 @@ The [demo in PR #2](https://github.com/tsantos8080/turno-take-home/pull/2#demo) 
 
 Verified on PHP 8.6, Laravel 13, MySQL 8.4, Node.js 24, and Next.js 16. GitHub Actions runs the Laravel tests, Next.js lint and build, and the browser test on PRs to `main` and pushes to `main`.
 
-- In `backend/`, run `php artisan test`. All 11 tests passed. They use in-memory SQLite and simulated EasyPost responses to cover login, validation, rate selection, ownership, and failure handling.
+- In `backend/`, run `php artisan test`. The tests use in-memory SQLite and simulated EasyPost responses to cover login, validation, rate selection, ownership, and failure handling.
 - In `frontend/`, run `npm run lint` and `npm run build`.
 - For the end-to-end test, install the backend and frontend dependencies, then run `npm ci`, `npx playwright install chromium`, and `npm run test:e2e` in `e2e/`. It starts both apps on separate test ports and uses temporary SQLite storage and simulated EasyPost responses.
-- The browser flow was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
+- The original browser demo was checked with MySQL and the supplied EasyPost test credential. It issued a label, rendered it for printing as PDF, reopened it after signing back in, and returned 404 when a second account requested the same file URL.
 
 ## Design decisions
 
 - **Next.js and Laravel run separately.** Next.js handles the UI. Laravel owns the session and label permissions and makes every EasyPost call, keeping the provider key on the server.
-- **One request completes label generation.** Laravel selects the cheapest USPS rate automatically and returns after saving the printable label. This keeps the prototype usable without setting up a queue or choosing a rate.
+- **Label generation runs in the background.** Laravel queues the request in MySQL and returns a pending label immediately. A worker selects the cheapest USPS rate and saves the printable label.
 - **Reprints use a private local copy.** EasyPost limits image retention. MySQL stores the owner, EasyPost shipment ID, and relative file path. Laravel checks ownership before serving the file.
 
 ## Limitations
 
 The prototype issues test labels and uses two seeded accounts. Keep both MySQL and `backend/storage/app/private` when moving the app. If EasyPost issues a label but the connection drops before local storage succeeds, the app does not recover it automatically.
 
+The label form checks required fields and U.S. address format. Confirming that the sender or recipient address is deliverable requires a separate verification.
+
 ## What I'd do next
 
+- **Form feedback.** Show an inline error when the user leaves an invalid field, clear it after correction, and keep step-level validation before advancing.
+- **Address verification.** Verify U.S. sender and recipient addresses with EasyPost before issuing a label. Show suggested corrections and let the user review them. [EasyPost Address Verification](https://docs.easypost.com/guides/address-verification-guide)
 - **Storage.** Move label files to private S3 so multiple backend instances can serve them.
-- **Async issuance and recovery.** Use a shared queue and scale workers based on the age of pending requests. Alert on repeated failures and pause calls during EasyPost outages with a circuit breaker. Reuse requests with the same idempotency key and check the saved shipment ID after a timeout before retrying a purchase.
+- **Queue scaling and recovery.** Scale workers based on the age of pending requests. Alert on repeated failures and pause calls during EasyPost outages with a circuit breaker. Reuse requests with the same idempotency key and check the saved shipment ID after a timeout before retrying a purchase.
 - **Cancellation and refunds.** Let owners cancel queued requests before purchase and request refunds for eligible issued labels. Show the refund outcome reported by EasyPost. [EasyPost refund policy](https://docs.easypost.com/docs/shipments/shipping-refund)
 - **Updates and notifications.** Process EasyPost webhooks once per event to update tracking and refunds. Keep shipment tracking separate from label issuance. Send private WebSocket updates to the browser, show ready labels in the notification bell, and expose label state changes to other integrations via webhooks.
 - **History, shipping, and printing.** Paginate each user’s label history on the server, newest first. Compare rates by price and estimated delivery, show compatible drop-off points (PUDO), and print multiple issued labels in a single PDF.
