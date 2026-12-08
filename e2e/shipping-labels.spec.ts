@@ -71,7 +71,12 @@ test("creates and reopens a label only for its owner", async ({ page, browser, b
   const workerStarted = await request.post(new URL("/__e2e/start-worker", issued.url()).href);
   expect(workerStarted.status()).toBe(204);
   await expect(history.getByText("Ready", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await history.getByRole("button", { name: "Open label" }).click();
+  const [download] = await Promise.all([
+    page.waitForResponse((response) => response.url() === labelUrl && response.request().method() === "GET", { timeout: 10_000 }),
+    history.getByRole("button", { name: "Open label" }).click(),
+  ]);
+  expect(download.status(), "Opening a ready label should return its file").toBe(200);
+  expect(download.headers()["content-type"]).toContain("image/png");
   const preview = page.getByRole("img", { name: `USPS shipping label ${id}` });
   await expect(preview).toBeVisible();
   await expect(preview).toHaveJSProperty("complete", true);
