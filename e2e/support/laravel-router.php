@@ -26,11 +26,15 @@ $app->booted(static function (): void {
 
     Http::preventStrayRequests();
     Http::fake([
-        'https://api.easypost.com/v2/shipments' => Http::response([
-            'id' => 'shp_e2e',
-            'mode' => 'test',
-            'rates' => [['id' => 'rate_e2e', 'carrier' => 'USPS', 'rate' => '5.00']],
-        ]),
+        'https://api.easypost.com/v2/shipments' => static function (\Illuminate\Http\Client\Request $request) {
+            $withoutRate = data_get($request->data(), 'shipment.to_address.name') === 'Recipient Without USPS Rate';
+
+            return Http::response([
+                'id' => $withoutRate ? 'shp_e2eNoRate' : 'shp_e2e',
+                'mode' => 'test',
+                'rates' => $withoutRate ? [] : [['id' => 'rate_e2e', 'carrier' => 'USPS', 'rate' => '5.00']],
+            ]);
+        },
         'https://api.easypost.com/v2/shipments/shp_e2e/buy' => Http::response([
             'postage_label' => ['label_url' => $labelUrl],
         ]),
